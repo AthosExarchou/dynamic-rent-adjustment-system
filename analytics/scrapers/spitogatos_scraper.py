@@ -1024,7 +1024,7 @@ def cleanup_failed_payloads(directory: Path, max_age_days: int = 7, max_files: i
 
 DEFAULT_BACKEND_URL = os.getenv(
     "BACKEND_IMPORT_URL",
-    "http://localhost:8080/api/external-import/listings"
+    "http://localhost/api/external-import/listings"
 )
 
 
@@ -1796,9 +1796,82 @@ def run_scraper(config: ScraperConfig):
         else:
             df = df_validated.reset_index(drop=True)
 
+        today_str = dt.datetime.today().strftime("%Y-%m-%d")
+
+        # Writes the snapshot before the image pipeline so the CSV, history and
+        # backend push are not held up by image downloads.
+        df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
+        logger.info("Saved listings before image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
+
+        # History aggregation (Weighted Average)
+        if mode == "weekly":
+            hist_path = DATA_DIR / "spitogatos_history_weekly.csv"
+        else:
+            hist_path = HISTORY_AGG_CSV
+
+        hist_path.parent.mkdir(exist_ok=True)
+
+        avg_price = None
+        clean_sample_size = 0
+        # Calculation of average price (area-weighted mean)
+        if "price_per_m2" in df.columns and "Μέγεθος" in df.columns:
+
+            df_calc = df_validated.copy()
+            df_calc["price_per_m2"] = pd.to_numeric(df_calc["price_per_m2"], errors="coerce")
+            df_calc["area_numeric"] = pd.to_numeric(df_calc["Μέγεθος"], errors="coerce")
+
+            # Deep Bounds Filtering for Statistical Accuracy
+            df_calc = df_calc.dropna(subset=["price_per_m2", "area_numeric"])
+            df_calc = df_calc[
+                (df_calc["area_numeric"] >= 30) &
+                (df_calc["area_numeric"] <= 250) &
+                (df_calc["price_per_m2"] >= PPM2_MIN) &
+                (df_calc["price_per_m2"] <= PPM2_MAX)
+                ]
+
+            # Effective sample size
+            clean_sample_size = len(df_calc)
+
+            # Computes weighted mean on cleaned data
+            if clean_sample_size > 0:
+                weighted_sum = (df_calc["price_per_m2"] * df_calc["area_numeric"]).sum()
+                total_area = df_calc["area_numeric"].sum()
+
+                if total_area > 0:
+                    avg_price = weighted_sum / total_area
+
+        record = {
+            "date": today_str,
+            "city": "Athens",
+            "price_per_m2": round(avg_price, 2) if avg_price else None,
+            "sample_size": clean_sample_size
+        }
+
+        # Appends or Creates
+        if hist_path.exists():
+            hist_df = pd.read_csv(hist_path)
+            updated_hist = pd.concat([hist_df, pd.DataFrame([record])], ignore_index=True)
+            updated_hist = updated_hist.drop_duplicates(subset=["date", "city"], keep="last")
+            updated_hist.to_csv(hist_path, index=False)
+        else:
+            pd.DataFrame([record]).to_csv(hist_path, index=False)
+
+        logger.info("Updated history | path=%s | date=%s | price_per_m2=%s | sample_size=%d",
+                    hist_path, record["date"],
+                    f"{record['price_per_m2']:.2f}" if record["price_per_m2"] else "N/A",
+                    record["sample_size"])
+
+        if config.push_backend:
+            push_to_backend(
+                df_validated,
+                api_url=config.backend_url,
+                api_key=config.api_key
+            )
+        else:
+            logger.info("Backend upload skipped (--push-backend not set)")
+
         logger.info("Initializing metadata synchronization for image records")
         IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-        today_str = dt.datetime.today().strftime("%Y-%m-%d")
         current_ids = set()
 
         for idx, row in df.iterrows():
@@ -1887,77 +1960,10 @@ def run_scraper(config: ScraperConfig):
                     except Exception:
                         logger.exception("Garbage collection error | folder=%s", folder.name)
 
-        # Saves to CSV
-        # Uses utf-8-sig for Excel to correctly read Greek characters
+        # Persists image paths written during the image pipeline.
+        # Uses utf-8-sig for Excel to correctly read Greek characters.
         df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
-        logger.info("Saved listings to CSV | count=%d | path=%s", len(df), LATEST_CSV)
-
-        # History aggregation (Weighted Average)
-        if mode == "weekly":
-            hist_path = DATA_DIR / "spitogatos_history_weekly.csv"
-        else:
-            hist_path = HISTORY_AGG_CSV
-
-        hist_path.parent.mkdir(exist_ok=True)
-
-        avg_price = None
-        clean_sample_size = 0
-        # Calculation of average price (area-weighted mean)
-        if "price_per_m2" in df.columns and "Μέγεθος" in df.columns:
-
-            df_calc = df_validated.copy()
-            df_calc["price_per_m2"] = pd.to_numeric(df_calc["price_per_m2"], errors="coerce")
-            df_calc["area_numeric"] = pd.to_numeric(df_calc["Μέγεθος"], errors="coerce")
-
-            # Deep Bounds Filtering for Statistical Accuracy
-            df_calc = df_calc.dropna(subset=["price_per_m2", "area_numeric"])
-            df_calc = df_calc[
-                (df_calc["area_numeric"] >= 30) &
-                (df_calc["area_numeric"] <= 250) &
-                (df_calc["price_per_m2"] >= PPM2_MIN) &
-                (df_calc["price_per_m2"] <= PPM2_MAX)
-                ]
-
-            # Effective sample size
-            clean_sample_size = len(df_calc)
-
-            # Computes weighted mean on cleaned data
-            if clean_sample_size > 0:
-                weighted_sum = (df_calc["price_per_m2"] * df_calc["area_numeric"]).sum()
-                total_area = df_calc["area_numeric"].sum()
-
-                if total_area > 0:
-                    avg_price = weighted_sum / total_area
-
-        record = {
-            "date": today_str,
-            "city": "Athens",
-            "price_per_m2": round(avg_price, 2) if avg_price else None,
-            "sample_size": clean_sample_size
-        }
-
-        # Appends or Creates
-        if hist_path.exists():
-            hist_df = pd.read_csv(hist_path)
-            updated_hist = pd.concat([hist_df, pd.DataFrame([record])], ignore_index=True)
-            updated_hist = updated_hist.drop_duplicates(subset=["date", "city"], keep="last")
-            updated_hist.to_csv(hist_path, index=False)
-        else:
-            pd.DataFrame([record]).to_csv(hist_path, index=False)
-
-        logger.info("Updated history | path=%s | date=%s | price_per_m2=%s | sample_size=%d",
-                    hist_path, record["date"],
-                    f"{record['price_per_m2']:.2f}" if record["price_per_m2"] else "N/A",
-                    record["sample_size"])
-
-        if config.push_backend:
-            push_to_backend(
-                df_validated,
-                api_url=config.backend_url,
-                api_key=config.api_key
-            )
-        else:
-            logger.info("Backend upload skipped (--push-backend not set)")
+        logger.info("Saved listings after image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
 
         # Clear state file on successful completion
         if state_file.exists():
@@ -2023,7 +2029,7 @@ def build_parser() -> argparse.ArgumentParser:
                 - '--display-mode' requires '--headful' to be active
                 - '--full' enables image downloading
                 - Backend URL defaults to $BACKEND_IMPORT_URL or
-                  http://localhost:8080/api/external-import/listings
+                  http://localhost/api/external-import/listings
                 - Backend API key defaults to $SCRAPER_API_KEY
                 - '--replay-failed' resends saved chunks without re-scraping
             """
