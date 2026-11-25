@@ -67,7 +67,8 @@ Usage:
         -> Runs headful on an Xvfb display and scrapes up to 3 pages.
 
     python spitogatos_scraper.py --push-backend
-        -> Pushes validated listings to the backend using SCRAPER_API_KEY.
+        -> Pushes validated listings to the backend using SCRAPER_API_KEY from
+           --api-key, the environment, or the repo-root .env.
 
     python spitogatos_scraper.py --replay-failed
         -> Resends chunks stored in failed_payloads/ without re-scraping.
@@ -138,6 +139,8 @@ __version__ = "2.0.0"
 PPM2_MIN = 2
 PPM2_MAX = 80
 BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BASE_DIR.parent
+ENV_FILE = REPO_ROOT / ".env"
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 LATEST_CSV = DATA_DIR / "spitogatos_athens_listings.csv"
@@ -222,6 +225,46 @@ def setup_logging(debug: bool = False):
 
 
 # Utilities
+
+def load_env_file(path: Path = ENV_FILE) -> None:
+    """Load KEY=VALUE lines from the repo-root .env without overriding exports.
+
+    Values already present in os.environ win. Explicit --api-key still wins over
+    both the environment and this file.
+    """
+    if not path.is_file():
+        return
+
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+
+        if "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip()
+
+        if not key or key in os.environ:
+            continue
+
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        else:
+            value = value.split(" #", 1)[0].rstrip()
+
+        os.environ[key] = value
+
 
 def safe_int(x, default=None):
     try:
@@ -1022,10 +1065,12 @@ def cleanup_failed_payloads(directory: Path, max_age_days: int = 7, max_files: i
 
 # Backend data export
 
-DEFAULT_BACKEND_URL = os.getenv(
-    "BACKEND_IMPORT_URL",
-    "http://localhost/api/external-import/listings"
-)
+DEFAULT_BACKEND_URL = "http://localhost/api/external-import/listings"
+
+
+def resolve_backend_url(api_url: Optional[str] = None) -> str:
+    """Resolve the backend URL from an explicit flag, env, or built-in default."""
+    return api_url or os.getenv("BACKEND_IMPORT_URL", DEFAULT_BACKEND_URL)
 
 
 def clean_str(value: Any, max_len: int, default: Optional[str] = "") -> Optional[str]:
@@ -1186,7 +1231,7 @@ def push_to_backend(df: pd.DataFrame, api_url: Optional[str] = None, api_key: Op
     """
     Transforms the scraped DataFrame and pushes it to the Spring Boot REST API.
     """
-    resolved_url = api_url or DEFAULT_BACKEND_URL
+    resolved_url = resolve_backend_url(api_url)
     resolved_key = api_key if api_key is not None else os.getenv("SCRAPER_API_KEY", "")
 
     logger.info("Backend upload: preparing payload | url=%s", resolved_url)
@@ -1272,7 +1317,7 @@ def push_saved_listings(api_url: Optional[str] = None, api_key: Optional[str] = 
     environment has to be filled from data that is already on disk. Nothing in
     ``data/`` is written or modified.
     """
-    resolved_url = api_url or DEFAULT_BACKEND_URL
+    resolved_url = resolve_backend_url(api_url)
 
     if not LATEST_CSV.exists():
         logger.error("Push-only: %s does not exist", LATEST_CSV)
@@ -1299,7 +1344,7 @@ def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str]
     Files are deleted only after every chunk inside them is accepted by the
     backend, keeping unprocessed data available for another attempt.
     """
-    resolved_url = api_url or DEFAULT_BACKEND_URL
+    resolved_url = resolve_backend_url(api_url)
     resolved_key = api_key if api_key is not None else os.getenv("SCRAPER_API_KEY", "")
 
     files = sorted(FAILED_DIR.glob("failed_chunk_*.json"))
@@ -1893,11 +1938,16 @@ def run_scraper(config: ScraperConfig):
 
             save_meta(meta_path, meta)
 
-        # Downloads images per listing and creates images table rows
+        # Downloads images only for listings from the current scrape. Older rows
+        # keep the image paths already stored in the CSV.
         if image_download:
-            logger.info("Image download pipeline starting | total_listings=%d | max_per_listing=%d",
-                        len(df), MAX_IMAGES)
-            for idx, row in df.iterrows():
+            fresh_urls = set(df_validated["url"].dropna())
+            fresh_df = df[df["url"].isin(fresh_urls)]
+            logger.info(
+                "Image download pipeline starting | fresh_listings=%d | total_listings=%d | max_per_listing=%d",
+                len(fresh_df), len(df), MAX_IMAGES
+            )
+            for idx, row in fresh_df.iterrows():
 
                 listing_id = name_for_path(row['url'].split("/")[-1])
                 listing_folder = IMAGES_DIR / listing_id
@@ -1933,7 +1983,9 @@ def run_scraper(config: ScraperConfig):
                             downloaded_paths.append(local)  # path string
                             current_count += 1
 
-                time.sleep(random.uniform(1, 2))
+                    # Delay between listings that may have done image work.
+                    # Listings already at MAX_IMAGES make no requests.
+                    time.sleep(random.uniform(1, 2))
 
                 # Joins all local paths into a pipe-separated string
                 df.at[idx, "image_paths_local"] = "|".join(downloaded_paths) if downloaded_paths else None
@@ -2030,7 +2082,7 @@ def build_parser() -> argparse.ArgumentParser:
                 - '--full' enables image downloading
                 - Backend URL defaults to $BACKEND_IMPORT_URL or
                   http://localhost/api/external-import/listings
-                - Backend API key defaults to $SCRAPER_API_KEY
+                - Backend API key defaults to $SCRAPER_API_KEY or the repo-root .env
                 - '--replay-failed' resends saved chunks without re-scraping
             """
         )
@@ -2105,13 +2157,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     output_group.add_argument(
         "--backend-url",
-        default=DEFAULT_BACKEND_URL,
-        help="Backend endpoint URL (default: %(default)s)"
+        default=None,
+        help="Backend endpoint URL (default: $BACKEND_IMPORT_URL or built-in local URL)"
     )
     output_group.add_argument(
         "--api-key",
-        default=os.getenv("SCRAPER_API_KEY", ""),
-        help="Shared secret sent as X-Scraper-Key (default: $SCRAPER_API_KEY)"
+        default=None,
+        help="Shared secret sent as X-Scraper-Key (default: $SCRAPER_API_KEY or repo-root .env)"
     )
     output_group.add_argument(
         "--debug",
@@ -2136,8 +2188,8 @@ def parse_args() -> ScraperConfig:
         max_pages=args.max_pages,
         display_mode=args.display_mode,
         push_backend=args.push_backend,
-        backend_url=args.backend_url,
-        api_key=args.api_key,
+        backend_url=resolve_backend_url(args.backend_url),
+        api_key=args.api_key if args.api_key is not None else os.getenv("SCRAPER_API_KEY", ""),
         replay_failed=args.replay_failed,
         push_only=args.push_only,
         cleanup_failed=args.cleanup_failed,
@@ -2148,10 +2200,14 @@ def parse_args() -> ScraperConfig:
 
 # Main Entry Point
 def main():
+    load_env_file()
     start_time = dt.datetime.now()
     try:
         config = parse_args()
         setup_logging(debug=config.debug)
+
+        if ENV_FILE.is_file():
+            logger.info("Loaded environment file | path=%s", ENV_FILE)
 
         logger.info(
             "DRAS start | mode=%s | pages=%d | display=%s | images=%s | push_backend=%s | api_key=%s | headless=%s | debug=%s",

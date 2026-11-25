@@ -64,13 +64,18 @@ python3 analytics/scrapers/spitogatos_scraper.py
 
 **Push scraped listings to backend (from project root):**
 
-The backend requires the shared secret configured as `SCRAPER_API_KEY` (see `.env.example`):
+The backend requires the shared secret configured as `SCRAPER_API_KEY` (see `.env.example`). The scraper reads it from the repo-root `.env` automatically. An exported value takes precedence, and `--api-key` overrides both:
 ```bash
-export SCRAPER_API_KEY="<shared-secret>"
 python3 analytics/scrapers/spitogatos_scraper.py --push-backend
 ```
 
-The endpoint defaults to `http://localhost:8080/api/external-import/listings`. Override it when the
+To override the key for a single run:
+```bash
+python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
+  --api-key "<shared-secret>"
+```
+
+The endpoint defaults to `http://localhost/api/external-import/listings`. Override it when the
 backend runs behind the Docker/Nginx stack (port 80) or is reached through the Docker host mapping (8081):
 ```bash
 python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
@@ -82,12 +87,10 @@ workstation - Spitogatos blocks datacenter IPs - and point it at that environmen
 ```bash
 # Production
 python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
-  --api-key "<production key>" \
   --backend-url http://dras.abrdns.com/api/external-import/listings
 
 # Vagrant (guest port 80 forwarded to host 8082)
 python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
-  --api-key "dras-dev-scraper-key" \
   --backend-url http://localhost:8082/api/external-import/listings
 ```
 
