@@ -610,16 +610,19 @@ def parse_property_page(html_content: str) -> Dict[str, Any]:
             item_id = item.get("id", "").lower()
             text = item.get_text(" ", strip=True).lower()
 
+            if "floor" in item_id:
+                floor = parse_floor(text)
+                if floor is not None:
+                    detail_data.setdefault("floor", floor)
+                continue
+
             number_match = re.search(r"\d+", text)
             if not number_match:
                 continue
 
             value = int(number_match.group())
 
-            if "floor" in item_id:
-                detail_data.setdefault("floor", value)
-
-            elif "rooms" in item_id or "bedroom" in item_id:
+            if "rooms" in item_id or "bedroom" in item_id:
                 detail_data.setdefault("bedrooms", value)
 
             elif "bath" in item_id:
@@ -633,10 +636,14 @@ def parse_property_page(html_content: str) -> Dict[str, Any]:
             val_norm = str(val).lower().strip()
 
             if "κατασκευ" in key_norm:
-                detail_data.setdefault("yearBuilt", parse_year_built(val_norm))
+                year_built = parse_year_built(val_norm)
+                if year_built is not None:
+                    detail_data.setdefault("yearBuilt", year_built)
 
             elif "όροφ" in key_norm or "οροφ" in key_norm:
-                detail_data.setdefault("floor", parse_floor(val_norm))
+                floor = parse_floor(val_norm)
+                if floor is not None:
+                    detail_data.setdefault("floor", floor)
 
             elif "εμβαδ" in key_norm:
                 size_match = re.search(r"(\d+(?:[.,]\d+)?)", val_norm)
