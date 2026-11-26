@@ -792,28 +792,24 @@ def validate_df_with_report(df: pd.DataFrame) -> pd.DataFrame:
     """
     df = df.copy()
 
-    # Numeric normalization
-    df["price"] = pd.to_numeric(df["price"], errors="coerce")
-    df["Μέγεθος"] = pd.to_numeric(df["Μέγεθος"], errors="coerce")
-    df["price_per_m2"] = pd.to_numeric(df["price_per_m2"], errors="coerce")
+    # Numeric normalization. Missing required columns become NaN so validation
+    # rejects them instead of raising.
+    for column in ("price", "Μέγεθος", "price_per_m2"):
+        if column not in df.columns:
+            df[column] = pd.Series(float("nan"), index=df.index, dtype="float64")
+        df[column] = pd.to_numeric(df[column], errors="coerce")
 
-    if "floor" in df.columns:
-        df["floor"] = pd.to_numeric(df["floor"],errors="coerce").astype("Int64")
-    else:
-        df["floor"] = pd.Series(pd.NA, index=df.index, dtype="Int64")
+    # Keeps non-integer values out of the Int64 cast and flags them below
+    non_integer_invalid = pd.Series(False, index=df.index)
+    for column in ("floor", "yearBuilt", "bedrooms", "bathrooms"):
+        if column not in df.columns:
+            df[column] = pd.Series(pd.NA, index=df.index, dtype="Int64")
+            continue
 
-    if "yearBuilt" in df.columns:
-        df["yearBuilt"] = pd.to_numeric(df["yearBuilt"], errors="coerce").astype("Int64")
-
-    if "bedrooms" in df.columns:
-        df["bedrooms"] = pd.to_numeric(df["bedrooms"], errors="coerce").astype("Int64")
-    else:
-        df["bedrooms"] = pd.Series(pd.NA, index=df.index, dtype="Int64")
-
-    if "bathrooms" in df.columns:
-        df["bathrooms"] = pd.to_numeric(df["bathrooms"], errors="coerce").astype("Int64")
-    else:
-        df["bathrooms"] = pd.Series(pd.NA, index=df.index, dtype="Int64")
+        numeric = pd.to_numeric(df[column], errors="coerce")
+        non_integer = numeric.notna() & (numeric % 1 != 0)
+        non_integer_invalid |= non_integer
+        df[column] = numeric.mask(non_integer).astype("Int64")
 
     # Image normalization
     if "images" in df.columns:
@@ -821,14 +817,11 @@ def validate_df_with_report(df: pd.DataFrame) -> pd.DataFrame:
     else:
         df["images"] = pd.Series([[] for _ in range(len(df))], index=df.index)
 
-    year_invalid = pd.Series(False, index=df.index)
-
-    if "yearBuilt" in df.columns:
-        year_invalid = (
-                df["yearBuilt"].notna() &
-                ((df["yearBuilt"] < VALIDATION_RULES["yearBuilt"]["min"]) |
-                 (df["yearBuilt"] > VALIDATION_RULES["yearBuilt"]["max"]))
-        )
+    year_invalid = (
+            df["yearBuilt"].notna() &
+            ((df["yearBuilt"] < VALIDATION_RULES["yearBuilt"]["min"]) |
+             (df["yearBuilt"] > VALIDATION_RULES["yearBuilt"]["max"]))
+    )
 
     # Validation rules
     reasons = {
@@ -849,6 +842,8 @@ def validate_df_with_report(df: pd.DataFrame) -> pd.DataFrame:
                           (df["floor"] > VALIDATION_RULES["floor"]["max"])),
 
         "year_invalid": year_invalid,
+
+        "non_integer_invalid": non_integer_invalid,
 
         "bedrooms_invalid": df["bedrooms"].notna() &
                             ((df["bedrooms"] < VALIDATION_RULES["bedrooms"]["min"]) |
@@ -1638,10 +1633,8 @@ def run_scraper(config: ScraperConfig):
                         price_tag = article.select_one(".price__text")
                         price_val = parse_money_to_float(price_tag.get_text()) if price_tag else None
 
-                        # Calculate PPM2
+                        # Calculate PPM2. Validation will reject out-of-range values
                         ppm2 = round(price_val / size_m2, 2) if price_val and size_m2 else None
-                        if ppm2 and (ppm2 < PPM2_MIN or ppm2 > PPM2_MAX):
-                            ppm2 = None
 
                         # Attributes
                         attributes = {}
