@@ -208,7 +208,7 @@ def setup_logging(debug: bool = False):
     console_handler.setFormatter(formatter)
 
     file_handler = RotatingFileHandler(
-        "scraper.log",
+        BASE_DIR / "scraper.log",
         maxBytes=5_000_000,
         backupCount=3,
         encoding="utf-8"
