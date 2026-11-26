@@ -280,6 +280,14 @@ def safe_float(x, default=None):
         return default
 
 
+def round_int(x, default=None):
+    """Rounds a value to the nearest integer for backend DTO fields."""
+    value = safe_float(x, default=None)
+    if value is None or pd.isna(value):
+        return default
+    return int(round(value))
+
+
 def ensure_list(x):
     if isinstance(x, list):
         return x
@@ -1240,8 +1248,8 @@ def push_to_backend(df: pd.DataFrame, api_url: Optional[str] = None, api_key: Op
     skipped_rows = 0
 
     for _, row in df.iterrows():
-        price = safe_int(row.get("price"))
-        size_m2 = safe_int(row.get("Μέγεθος"))
+        price = round_int(row.get("price"))
+        size_m2 = round_int(row.get("Μέγεθος"))
 
         # Enforces the same bounds used by validation and the backend DTO
         if price is None or size_m2 is None:
@@ -1261,8 +1269,7 @@ def push_to_backend(df: pd.DataFrame, api_url: Optional[str] = None, api_key: Op
             skipped_rows += 1
             continue
 
-        price_per_m2_raw = safe_float(row.get("price_per_m2"))
-        price_per_m2 = int(round(price_per_m2_raw)) if price_per_m2_raw is not None else None
+        price_per_m2 = round_int(row.get("price_per_m2"))
 
         images = to_app_image_paths(row.get("image_paths_local"), BASE_DIR)
 
@@ -1276,10 +1283,10 @@ def push_to_backend(df: pd.DataFrame, api_url: Optional[str] = None, api_key: Op
             "pricePerM2": price_per_m2,
             "sizeM2": size_m2,
 
-            "floor": safe_int(row.get("floor")),
-            "yearBuilt": safe_int(row.get("yearBuilt")),
-            "bedrooms": safe_int(row.get("bedrooms")),
-            "bathrooms": safe_int(row.get("bathrooms")),
+            "floor": round_int(row.get("floor")),
+            "yearBuilt": round_int(row.get("yearBuilt")),
+            "bedrooms": round_int(row.get("bedrooms")),
+            "bathrooms": round_int(row.get("bathrooms")),
 
             "address": clean_str(row.get("address"), 255, default="Αθήνα"),
             "propertyType": clean_str(row.get("Τύπος_ακινήτου"), 100, default="Ακίνητο"),
