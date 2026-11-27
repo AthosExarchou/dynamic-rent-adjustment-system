@@ -1155,7 +1155,8 @@ def send_chunks_to_backend(
     -------
     tuple[int, int]
         ``(imported_count, failed_count)`` where ``imported_count`` is based on
-        the backend's JSON summary when available.
+        the backend's JSON summary when available. A 2xx response counts as
+        acknowledged, even when the backend skipped some rows.
 
     Client errors (4xx) and redirects (3xx) are not retried because they will
     never succeed unchanged; server errors (5xx) and network failures are retried.
@@ -1212,18 +1213,18 @@ def send_chunks_to_backend(
                     try:
                         body = response.json()
                         chunk_imported = int(body.get("imported", len(chunk)))
-                        skipped = int(body.get("skipped", len(chunk) - chunk_imported))
+                        chunk_imported = max(0, min(chunk_imported, len(chunk)))
+                        skipped = max(0, len(chunk) - chunk_imported)
                     except (ValueError, TypeError, AttributeError):
                         skipped = 0
 
                     imported_count += chunk_imported
-                    # Rows the backend skipped were not imported, so they count as
-                    # not confirmed. A 2xx alone does not mean the chunk was stored.
-                    failed_count += max(0, len(chunk) - chunk_imported)
 
+                    # A 2xx response acknowledges the chunk. Skipped rows are
+                    # not retried.
                     if chunk_imported < len(chunk):
                         logger.warning(
-                            "Chunk partially imported | offset=%d | imported=%d | skipped=%d",
+                            "Chunk acknowledged with skipped rows | offset=%d | imported=%d | skipped=%d",
                             offset, chunk_imported, skipped
                         )
                     else:
@@ -1382,8 +1383,8 @@ def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str]
     """
     Replays JSON chunks previously saved in ``failed_payloads/``.
 
-    Files are deleted only after every chunk inside them is accepted by the
-    backend, keeping unprocessed data available for another attempt.
+    Files are deleted only after the backend acknowledges the chunk with no
+    failed chunk. Rows skipped in an acknowledged response are not retried.
     """
     resolved_url = resolve_backend_url(api_url)
     resolved_key = api_key if api_key is not None else os.getenv("SCRAPER_API_KEY", "")
@@ -1413,10 +1414,14 @@ def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str]
             chunk, resolved_url, resolved_key, save_failed=False
         )
 
-        if failed == 0 and imported == len(chunk):
+        if failed == 0:
+            skipped = max(0, len(chunk) - imported)
             fpath.unlink(missing_ok=True)
             removed += 1
-            logger.info("Replay: %s imported=%d and removed", fpath.name, imported)
+            logger.info(
+                "Replay: %s acknowledged | imported=%d | skipped=%d | removed",
+                fpath.name, imported, skipped
+            )
         else:
             logger.error(
                 "Replay: %s kept for another attempt | imported=%d | failed=%d | total=%d",

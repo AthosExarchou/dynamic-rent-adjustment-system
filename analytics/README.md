@@ -114,9 +114,10 @@ python3 analytics/scrapers/spitogatos_scraper.py --replay-failed \
   --backend-url http://dras.abrdns.com/api/external-import/listings
 ```
 
-A replay file is deleted only when the backend confirms every listing in it was imported. A rejected
-request, a skipped row, or a missing `imported` count keeps the file. Files are never removed by age as
-a side effect of a push; prune them explicitly when you no longer want them:
+A replay file is deleted when the backend acknowledges the request with a 2xx response. Rows the
+backend skipped are final and are not retried. A rejected request or a chunk that never received a 2xx
+response keeps the file. Files are never removed by age as a side effect of a push; prune them
+explicitly when you no longer want them:
 
 ```bash
 python3 analytics/scrapers/spitogatos_scraper.py --cleanup-failed
