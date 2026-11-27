@@ -2228,6 +2228,12 @@ def parse_args() -> ScraperConfig:
     if not args.headful and args.display_mode != "auto":
         parser.error("--display-mode is only applicable when running in --headful mode.")
 
+    if args.max_pages < 1:
+        parser.error("--max-pages must be at least 1")
+
+    if args.image_only and args.full:
+        parser.error("--image-only already enables image downloads; do not combine with --full")
+
     return ScraperConfig(
         full=args.full,
         mode=args.mode,
