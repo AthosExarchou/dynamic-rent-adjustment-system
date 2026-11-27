@@ -432,6 +432,23 @@ def name_for_path(s: str) -> str:
     return re.sub(r"[^\w\-. ]", "_", s)[:50].strip()
 
 
+def is_spitogatos_image_host(url: str) -> bool:
+    """Checks if an image URL belongs to spitogatos.gr or a subdomain."""
+    try:
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+    except Exception:
+        return False
+    return host == "spitogatos.gr" or host.endswith(".spitogatos.gr")
+
+
+def listing_id_from_url(url) -> str:
+    """Gets a safe listing folder name from a URL."""
+    path = urlparse(str(url)).path.rstrip("/")
+    if not path:
+        return ""
+    return name_for_path(path.rsplit("/", 1)[-1])
+
+
 def filename_from_url(url: str) -> str | None:
     """
     Creates a hashed filename for any URL, using an extension from VALID_EXTS
@@ -467,7 +484,7 @@ def is_valid_image_url(url: str) -> bool:
         parsed = urlparse(url.split("?")[0])
         decoded_path = unquote(parsed.path).lower()
         # Ensures it's a spitogatos image and has a valid extension
-        return "spitogatos" in url and any(ext in decoded_path for ext in VALID_EXTS)
+        return is_spitogatos_image_host(url) and decoded_path.endswith(tuple(VALID_EXTS))
     except Exception:
         return False
 
@@ -676,12 +693,12 @@ def parse_property_page(html_content: str) -> Dict[str, Any]:
             if src.startswith("//"):
                 src = "https:" + src
 
-            if "spitogatos" not in src or "/main/phpthumb/static/" in src:
+            if not is_spitogatos_image_host(src) or "/main/phpthumb/static/" in src:
                 continue
 
             # Cleans URL of query parameters to check extension
             src_clean = src.split("?")[0].lower()
-            if any(ext in src_clean for ext in VALID_EXTS):
+            if src_clean.endswith(tuple(VALID_EXTS)):
                 # Forces Spitogatos CDN to deliver a supported high-res size
                 high_res = re.sub(
                     r'_\d+x\d+\.',
