@@ -504,6 +504,8 @@ def download_image(img_url: str, folder: Path, user_agent: str, referer_url: str
             return None
 
         local_path = folder / fname
+        # Writes to a temporary file first so a failed download leaves no partial image
+        tmp_path = folder / f"{fname}.part"
 
         if local_path.exists():
             return str(local_path)
@@ -514,47 +516,51 @@ def download_image(img_url: str, folder: Path, user_agent: str, referer_url: str
             "Referer": referer_url  # bypasses hotlink protection on images
         }
 
-        resp = None
-        for attempt in range(3):
-            try:
-                # Uses requests with headers to look like a browser
-                resp = requests.get(img_url, headers=headers, timeout=15, stream=True)
+        try:
+            for attempt in range(3):
+                tmp_path.unlink(missing_ok=True)
+                try:
+                    # Uses requests with headers to look like a browser
+                    with requests.get(
+                        img_url, headers=headers, timeout=15, stream=True
+                    ) as resp:
+                        if resp.status_code == 200:
+                            with open(tmp_path, "wb") as fh:
+                                for chunk in resp.iter_content(chunk_size=8192):
+                                    if chunk:
+                                        fh.write(chunk)
 
-                # If success (200), exits Retry loop
-                if resp.status_code == 200:
-                    break
+                            # File must be > small threshold (skips tiny placeholders)
+                            if tmp_path.stat().st_size < 2048:
+                                tmp_path.unlink(missing_ok=True)
+                                logger.debug(
+                                    "Image skipped (below size threshold) | url=%s", img_url
+                                )
+                                return None
 
-                # If image isn't found (404) or no permission (403), doesn't retry
-                if resp.status_code in [403, 404]:
-                    return None
+                            tmp_path.replace(local_path)
+                            return str(local_path)
 
-                # If server error (500, 502, etc.), waits and retries
-                time.sleep(random.uniform(2, 6))
+                        # If image isn't found (404) or no permission (403), doesn't retry
+                        if resp.status_code in [403, 404]:
+                            return None
 
-            except requests.RequestException as e:
-                if attempt == 2:
-                    logger.warning("Image download failed | url=%s | error=%s", img_url, e)
-                    return None
-                time.sleep(random.uniform(2, 6))
+                        logger.warning(
+                            "Image non-200 response | status=%s | url=%s | attempt=%d",
+                            resp.status_code, img_url, attempt + 1
+                        )
 
-        if not resp or resp.status_code != 200:
-            status = resp.status_code if resp else "N/A"
-            logger.warning("Image non-200 response | status=%s | url=%s", status, img_url)
+                except requests.RequestException as e:
+                    if attempt == 2:
+                        logger.warning("Image download failed | url=%s | error=%s", img_url, e)
+                        return None
+
+                if attempt < 2:
+                    time.sleep(random.uniform(2, 6))
+
             return None
-
-        # Writes to disk in chunks
-        with open(local_path, "wb") as fh:
-            for chunk in resp.iter_content(chunk_size=8192):
-                if chunk:
-                    fh.write(chunk)
-
-        # File must be > small threshold (skips tiny placeholders)
-        if local_path.stat().st_size < 2048:
-            local_path.unlink(missing_ok=True)
-            logger.debug("Image skipped (below size threshold) | url=%s", img_url)
-            return None
-
-        return str(local_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     except Exception as e:
         logger.exception("Image download critical error | url=%s", img_url)
