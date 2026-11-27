@@ -288,6 +288,15 @@ def round_int(x, default=None):
     return int(round(value))
 
 
+def recompute_price_per_m2(records) -> None:
+    """Recalculates price_per_m2 when a detail page changed the size."""
+    for data in records:
+        price = safe_float(data.get("price"))
+        size = safe_float(data.get("Μέγεθος"))
+        if price is not None and size is not None and size > 0:
+            data["price_per_m2"] = round(price / size, 2)
+
+
 def ensure_list(x):
     if isinstance(x, list):
         return x
@@ -1822,6 +1831,8 @@ def run_scraper(config: ScraperConfig):
                         pass
 
                 details_processed += 1
+
+            recompute_price_per_m2(all_property_data)
 
             # Always persist state after Phase 2, whether it completed or broke
             state["all_property_data"] = all_property_data
