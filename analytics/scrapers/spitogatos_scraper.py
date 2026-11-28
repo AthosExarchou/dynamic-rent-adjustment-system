@@ -2044,14 +2044,13 @@ def run_scraper(config: ScraperConfig):
                 if not safe_get(page, url):
                     logger.warning(
                         "Hard block on search page | page=%d | rotating session", page_num)
-                    browser, context, page, dynamic_user_agent = close_and_rotate(
-                        browser, context, pw, launch_args, config.headless
-                    )
+                    browser, context, page, dynamic_user_agent = rotate_browser()
 
                     cookies_accepted = False
                     fresh_session = True
                     if not safe_get(page, url, retries=1):
                         logger.error("Block persists after session rotation. Aborting Phase 1.")
+                        phase_1_failed = True
                         break
 
                 # Handles cookie pop-up
@@ -2204,9 +2203,7 @@ def run_scraper(config: ScraperConfig):
                 if page_num % 20 == 0:
                     logger.info("Deep sleep for IP cooldown | page=%d | duration=5-10 min", page_num)
                     time.sleep(random.uniform(300, 600))  # 5 to 10 minutes
-                    browser, context, page, dynamic_user_agent = close_and_rotate(
-                        browser, context, pw, launch_args, config.headless
-                    )
+                    browser, context, page, dynamic_user_agent = rotate_browser()
                     cookies_accepted = False
                     fresh_session = True
                 elif page_num % 5 == 0:
@@ -2240,8 +2237,8 @@ def run_scraper(config: ScraperConfig):
         state["all_property_data"] = all_property_data
         save_scraper_state(state_file, state)
 
-        # STEP 2: Enrich with Detail Pages
-        if all_property_data:
+        # STEP 2: Enrich with Detail Pages. Skips this step if the browser is broken
+        if all_property_data and not browser_broken:
             logger.info("Phase 2: detail scraping | total=%d", len(all_property_data))
 
             resume_index = last_detail_index + 1
@@ -2260,9 +2257,7 @@ def run_scraper(config: ScraperConfig):
                 if details_processed > 0 and details_processed % 100 == 0:
                     logger.info("Deep sleep for IP cooldown | listing=%d | duration=5-10 min", i)
                     time.sleep(random.uniform(300, 600))  # 5 to 10 minutes
-                    browser, context, page, dynamic_user_agent = close_and_rotate(
-                        browser, context, pw, launch_args, config.headless
-                    )
+                    browser, context, page, dynamic_user_agent = rotate_browser()
 
                     cookies_accepted = False
                     fresh_session = True
@@ -2272,9 +2267,7 @@ def run_scraper(config: ScraperConfig):
                 if not safe_get(page, url, retries=2):
                     logger.warning("Block on detail page | listing=%d/%d | url=%s | rotating session",
                                    i + 1, len(all_property_data), url)
-                    browser, context, page, dynamic_user_agent = close_and_rotate(
-                        browser, context, pw, launch_args, config.headless
-                    )
+                    browser, context, page, dynamic_user_agent = rotate_browser()
 
                     cookies_accepted = False
                     fresh_session = True
