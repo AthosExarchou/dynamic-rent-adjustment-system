@@ -102,9 +102,9 @@ python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
 Image references follow the backend setting `dras.external-images.enabled`:
 
 - Local and Vagrant backends set it to `true`. A scrape with `--full` stores downloaded files under
-  `analytics/data/images/<listing_id>/` and pushes normalized paths such as `data/images/<id>/<file>`.
-  The UI serves those files from the local image handler. A scrape without `--full` pushes no image
-  paths and keeps the local placeholder.
+  `analytics/data/images/<listing_id>/` and pushes normalized paths such as `data/images/<id>/<file>`
+  in the same run. The UI serves those files from the local image handler. A scrape without `--full`
+  pushes no image paths and keeps the local placeholder until `--image-only` and a push run.
 - For Vagrant, the scraper still runs on the host. `infrastructure/vagrant/Vagrantfile` syncs the host
   `analytics/data/images` directory to `/opt/dras/scraped-images` in the VM. `bootstrap.sh` sets
   `DRAS_SCRAPED_IMAGES_HOST_DIR` for Jenkins, and `docker-compose.yml` mounts that path into the backend
@@ -136,6 +136,20 @@ python3 analytics/scrapers/spitogatos_scraper.py --push-only \
 
 `--push-only` reads `analytics/data/spitogatos_athens_listings.csv` and sends it as-is. It does not
 scrape and does not write to `analytics/data/`.
+
+**Download missing images for saved listings without scraping:**
+```bash
+python3 analytics/scrapers/spitogatos_scraper.py --image-only
+```
+
+`--image-only` reads `analytics/data/spitogatos_athens_listings.csv`, downloads images for rows with
+saved image URLs and fewer than five local image files, then writes `image_paths_local` back to the CSV.
+It does not scrape or update history. Add `--push-backend` to import the updated image paths in the same
+run, or run `--push-only` afterwards:
+```bash
+python3 analytics/scrapers/spitogatos_scraper.py --image-only --push-backend \
+  --backend-url http://localhost:8082/api/external-import/listings
+```
 
 *(Or from inside `analytics/`: `python scrapers/spitogatos_scraper.py`)*
 

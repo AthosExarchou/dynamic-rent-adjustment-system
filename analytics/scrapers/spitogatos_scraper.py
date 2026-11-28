@@ -70,6 +70,9 @@ Usage:
         -> Pushes validated listings to the backend using SCRAPER_API_KEY from
            --api-key, the environment, or the repo-root .env.
 
+    python spitogatos_scraper.py --image-only
+        -> Downloads missing images for saved CSV rows without scraping.
+
     python spitogatos_scraper.py --replay-failed
         -> Resends chunks stored in failed_payloads/ without re-scraping.
 
@@ -193,6 +196,7 @@ class ScraperConfig:
     api_key: str
     replay_failed: bool
     push_only: bool
+    image_only: bool
     cleanup_failed: bool
 
     headless: bool
@@ -1522,6 +1526,46 @@ def run_image_pipeline(
     return df
 
 
+def run_image_only(config: ScraperConfig) -> None:
+    """Downloads missing images for the saved CSV without scraping."""
+    if not LATEST_CSV.exists():
+        logger.error("Image-only: %s does not exist", LATEST_CSV)
+        return
+
+    try:
+        df = pd.read_csv(LATEST_CSV)
+    except Exception:
+        logger.exception("Image-only: could not read %s", LATEST_CSV)
+        return
+
+    if "images" not in df.columns:
+        logger.warning("Image-only: CSV has no images column; no image URLs to download")
+        image_df = df.iloc[0:0]
+    elif "url" in df.columns:
+        has_image_urls = df["images"].apply(lambda value: bool(ensure_list(value)))
+        image_df = df[has_image_urls & df["url"].notna()]
+    else:
+        image_df = df.iloc[0:0]
+
+    logger.info("Image-only: scanning %d row(s) from %s", len(image_df), LATEST_CSV)
+
+    run_image_pipeline(
+        df,
+        dt.datetime.today().strftime("%Y-%m-%d"),
+        IMAGE_ONLY_USER_AGENT,
+        download_df=image_df,
+        manage_metadata=False,
+    )
+
+    if config.push_backend:
+        push_to_backend(df, api_url=config.backend_url, api_key=config.api_key)
+    else:
+        logger.info(
+            "Image-only: image paths saved to CSV. "
+            "Run --push-only or add --push-backend to import them."
+        )
+
+
 def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str] = None):
     """
     Replays JSON chunks previously saved in ``failed_payloads/``.
@@ -2327,12 +2371,14 @@ def build_parser() -> argparse.ArgumentParser:
                 2. python spitogatos_scraper.py --full --headful --display-mode virtual
                 3. python spitogatos_scraper.py --max-pages 5 --push-backend --headful
                 4. python spitogatos_scraper.py --replay-failed
+                5. python spitogatos_scraper.py --image-only --push-backend
 
             Notes:
                 - The scraper runs in headless mode by default
                 - Use '--headful' to launch a visible browser for debugging
                 - '--display-mode' requires '--headful' to be active
-                - '--full' enables image downloading
+                - '--full' enables image downloading during a scrape
+                - '--image-only' downloads missing images for the saved CSV
                 - Backend URL defaults to $BACKEND_IMPORT_URL or
                   http://localhost/api/external-import/listings
                 - Backend API key defaults to $SCRAPER_API_KEY or the repo-root .env
@@ -2388,22 +2434,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable image downloading pipeline"
     )
+    action_group = output_group.add_mutually_exclusive_group()
+    action_group.add_argument(
+        "--image-only",
+        action="store_true",
+        help="Download missing images for saved CSV rows without scraping or history updates"
+    )
     output_group.add_argument(
         "--push-backend",
         action="store_true",
         help="Push scraped listings to backend API"
     )
-    output_group.add_argument(
+    action_group.add_argument(
         "--replay-failed",
         action="store_true",
         help="Replay chunks saved in failed_payloads/ without running the scraper"
     )
-    output_group.add_argument(
+    action_group.add_argument(
         "--push-only",
         action="store_true",
         help="Push the existing data/spitogatos_athens_listings.csv without scraping"
     )
-    output_group.add_argument(
+    action_group.add_argument(
         "--cleanup-failed",
         action="store_true",
         help="Delete failed_payloads/ files older than 7 days or beyond the newest 50"
@@ -2451,6 +2503,7 @@ def parse_args() -> ScraperConfig:
         api_key=args.api_key if args.api_key is not None else os.getenv("SCRAPER_API_KEY", ""),
         replay_failed=args.replay_failed,
         push_only=args.push_only,
+        image_only=args.image_only,
         cleanup_failed=args.cleanup_failed,
         headless=not args.headful,
         debug=args.debug,
@@ -2469,11 +2522,12 @@ def main():
             logger.info("Loaded environment file | path=%s", ENV_FILE)
 
         logger.info(
-            "DRAS start | mode=%s | pages=%d | display=%s | images=%s | push_backend=%s | api_key=%s | headless=%s | debug=%s",
+            "DRAS start | mode=%s | pages=%d | display=%s | images=%s | image_only=%s | push_backend=%s | api_key=%s | headless=%s | debug=%s",
             config.mode,
             config.max_pages,
             config.display_mode,
             "ON" if config.full else "OFF",
+            "ON" if config.image_only else "OFF",
             "ON" if config.push_backend else "OFF",
             "SET" if config.api_key else "UNSET",
             "ON" if config.headless else "OFF",
@@ -2491,6 +2545,10 @@ def main():
 
         if config.push_only:
             push_saved_listings(api_url=config.backend_url, api_key=config.api_key)
+            return
+
+        if config.image_only:
+            run_image_only(config)
             return
 
         run_scraper(config)
