@@ -82,6 +82,11 @@ python3 analytics/scrapers/spitogatos_scraper.py --push-backend \
   --backend-url http://localhost/api/external-import/listings
 ```
 
+A normal scrape saves the CSV and the price-per-m2 history first, then downloads images for fresh
+listings when `--full` is set, then pushes those updated rows. `scraper_state.json` is cleared only
+after both scrape phases and that sequence complete without image or push failures. A saved completed
+scrape resumes at the finalization stage without opening Playwright.
+
 To feed a remote environment (production or a Vagrant VM), keep running the scraper on your local
 workstation - Spitogatos blocks datacenter IPs - and point it at that environment's Nginx entry point:
 ```bash

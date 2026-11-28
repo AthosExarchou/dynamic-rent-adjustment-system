@@ -158,6 +158,10 @@ SPITOGATOS_IMAGE_SIZE = "1600x1200"
 WAIT_SECONDS = 15
 MAX_IMAGES = 5  # max number of images downloaded per listing
 GRACE_DAYS = 30  # Garbage Collection
+IMAGE_ONLY_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 # Backend Integration
 CHUNK_SIZE = 100
@@ -1379,6 +1383,145 @@ def push_saved_listings(api_url: Optional[str] = None, api_key: Optional[str] = 
     push_to_backend(df, api_url=resolved_url, api_key=api_key)
 
 
+def run_image_pipeline(
+    df: pd.DataFrame,
+    today_str: str,
+    user_agent: str,
+    download_df: Optional[pd.DataFrame] = None,
+    active_urls: Optional[set] = None,
+    manage_metadata: bool = True,
+) -> pd.DataFrame:
+    """Syncs metadata, downloads images, runs GC, and saves the CSV."""
+    if "image_paths_local" not in df.columns:
+        df["image_paths_local"] = pd.Series([None] * len(df), index=df.index, dtype=object)
+    else:
+        df["image_paths_local"] = df["image_paths_local"].astype(object)
+
+    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    current_ids = set()
+
+    if manage_metadata:
+        logger.info("Initializing metadata synchronization for image records")
+        # active_urls limits last_seen and GC to the current scrape. Image-only
+        # runs skip this block so saved folders keep their old timestamps.
+        if active_urls is not None:
+            metadata_urls = active_urls
+        elif "url" in df.columns:
+            metadata_urls = df["url"]
+        else:
+            metadata_urls = []
+
+        for url in metadata_urls:
+            if pd.isna(url):
+                continue
+
+            lid = listing_id_from_url(url)
+            if not lid:
+                continue
+            current_ids.add(lid)
+            meta_path = IMAGES_DIR / lid / "meta.json"
+            meta_path.parent.mkdir(parents=True, exist_ok=True)
+            meta = load_meta(meta_path)
+
+            if not meta:
+                meta = {
+                    "url": url,
+                    "first_seen": today_str
+                }
+
+            meta["last_seen"] = today_str
+            save_meta(meta_path, meta)
+    else:
+        logger.info("Image metadata sync and garbage collection skipped")
+
+    if download_df is not None:
+        logger.info(
+            "Image download pipeline starting | candidate_listings=%d | total_listings=%d | max_per_listing=%d",
+            len(download_df), len(df), MAX_IMAGES
+        )
+
+        for idx, row in download_df.iterrows():
+            url = row.get("url")
+            if pd.isna(url):
+                continue
+
+            listing_id = listing_id_from_url(url)
+            if not listing_id:
+                continue
+            listing_folder = IMAGES_DIR / listing_id
+
+            existing_files = [
+                p for p in listing_folder.glob("*")
+                if p.is_file() and p.name != "meta.json" and not p.name.endswith(".part")
+            ]
+            downloaded_paths = [str(p) for p in existing_files]
+            current_count = len(existing_files)
+
+            if current_count < MAX_IMAGES:
+                logger.debug("Checking images | listing_id=%s | existing=%d/%d",
+                             listing_id, current_count, MAX_IMAGES)
+
+                for img_url in ensure_list(row.get("images", [])):
+                    if current_count >= MAX_IMAGES:
+                        break
+                    fname = filename_from_url(img_url)
+                    if not fname or (listing_folder / fname).exists():
+                        continue
+
+                    # Small delay between individual images
+                    time.sleep(random.uniform(0.5, 1.5))
+
+                    local = download_image(
+                        img_url,
+                        listing_folder,
+                        user_agent,
+                        str(url)
+                    )
+                    if local:
+                        downloaded_paths.append(local)  # path string
+                        current_count += 1
+
+                # Delay between listings that may have done image work.
+                # Listings already at MAX_IMAGES make no requests.
+                time.sleep(random.uniform(1, 2))
+
+            # Joins all local paths into a pipe-separated string
+            df.at[idx, "image_paths_local"] = "|".join(downloaded_paths) if downloaded_paths else None
+    else:
+        logger.info("Image download pipeline skipped")
+
+    # Garbage Collection Pipeline
+    if manage_metadata:
+        today = dt.datetime.today()
+        logger.info("Running image garbage collection")
+
+        for folder in IMAGES_DIR.iterdir():
+            if folder.is_dir() and folder.name not in current_ids:
+                meta_path = folder / "meta.json"
+                meta = load_meta(meta_path)
+
+                if "last_seen" in meta:
+                    try:
+                        last_seen_date = dt.datetime.strptime(meta["last_seen"], "%Y-%m-%d")
+                        days_missing = (today - last_seen_date).days
+
+                        if days_missing >= GRACE_DAYS:
+                            shutil.rmtree(folder)
+                            logger.info(
+                                "Garbage collection: deleted stale listing | folder=%s | days_missing=%d",
+                                folder.name, days_missing
+                            )
+
+                    except Exception:
+                        logger.exception("Garbage collection error | folder=%s", folder.name)
+
+    # Persists image paths written during the image pipeline.
+    # Uses utf-8-sig for Excel to correctly read Greek characters.
+    df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
+    logger.info("Saved listings after image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
+    return df
+
+
 def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str] = None):
     """
     Replays JSON chunks previously saved in ``failed_payloads/``.
@@ -1432,6 +1575,256 @@ def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str]
         "Replay complete | files_removed=%d | files_kept=%d",
         removed, len(files) - removed
     )
+
+
+# Scraper state and finalization helpers
+
+def load_scraper_state(state_file: Path) -> dict:
+    """Loads scraper state. A corrupt file is treated as an empty state."""
+    if not state_file.exists():
+        return {}
+
+    try:
+        with open(state_file, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:
+        logger.warning("Failed to load state file: %s", e)
+        return {}
+
+
+def save_scraper_state(state_file: Path, state: dict) -> None:
+    """Saves scraper state to a temporary file and replaces the old one."""
+    try:
+        temp_file = state_file.with_suffix(".tmp")
+        with open(temp_file, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False)
+        temp_file.replace(state_file)
+    except Exception as e:
+        logger.warning("Failed to save state: %s", e)
+
+
+def clear_scraper_state(state_file: Path) -> None:
+    """Clears scraper state after a clean completion."""
+    if not state_file.exists():
+        return
+
+    try:
+        state_file.unlink()
+        logger.info("Cleared state file after successful run.")
+    except Exception as e:
+        logger.warning("Could not clear state file: %s", e)
+
+
+def scrape_state_is_complete(state: dict) -> bool:
+    """Checks if saved state contains a finished scrape."""
+    data = state.get("all_property_data") or []
+    if not state.get("phase_1_complete") or not data:
+        return False
+
+    # New state files always carry phase_2_complete. An explicit False means
+    # detail scraping did not finish.
+    if "phase_2_complete" in state:
+        return bool(state.get("phase_2_complete"))
+
+    # Older state files fall back to last_detail_index
+    return state.get("last_detail_index", -1) >= len(data) - 1
+
+
+def _is_missing_image_value(value) -> bool:
+    """Checks if a saved image_paths_local value has a real path."""
+    if value is None:
+        return True
+    try:
+        if pd.isna(value):
+            return True
+    except (TypeError, ValueError):
+        pass
+    return str(value).strip().lower() in {"", "nan", "none"}
+
+
+def prepare_listing_frames(df_new: pd.DataFrame):
+    """Validates, orders, and merges scraped rows with the saved CSV."""
+    df_validated = validate_df_with_report(df_new)
+
+    if df_validated.empty:
+        return None, None
+
+    ideal_cols_order = [
+        'date_scraped', 'url', 'title', 'price', 'address', 'Μέγεθος', 'price_per_m2',
+        'floor', 'yearBuilt', 'bedrooms', 'bathrooms',
+        'Τύπος_ακινήτου', 'Διάρκεια_ενοικίασης',
+        'subtitle', 'description', 'images', 'rental_duration'
+    ]
+
+    ordered_cols = [col for col in ideal_cols_order if col in df_validated.columns]
+    other_cols = [col for col in df_validated.columns if col not in ordered_cols]
+    df_validated = df_validated[ordered_cols + other_cols]
+
+    df_old = pd.read_csv(LATEST_CSV) if LATEST_CSV.exists() else pd.DataFrame()
+
+    old_paths = {}
+    if not df_old.empty and {"url", "image_paths_local"}.issubset(df_old.columns):
+        old_rows = df_old.dropna(subset=["url"]).drop_duplicates(subset=["url"], keep="last")
+        for url, value in zip(old_rows["url"], old_rows["image_paths_local"]):
+            if not _is_missing_image_value(value):
+                old_paths[str(url)] = value
+
+    if not df_old.empty:
+        df = (pd.concat([df_old, df_validated])
+              .drop_duplicates(subset=["url"], keep="last").reset_index(drop=True))
+    else:
+        df = df_validated.reset_index(drop=True)
+
+    # A re-scraped row does not carry image_paths_local. Keep the saved paths
+    # until the image pipeline has a chance to replace them.
+    if old_paths and "url" in df.columns:
+        if "image_paths_local" not in df.columns:
+            df["image_paths_local"] = pd.Series([None] * len(df), index=df.index, dtype=object)
+
+        def keep_saved_paths(value, url):
+            if _is_missing_image_value(value):
+                return old_paths.get(str(url), value)
+            return value
+
+        df["image_paths_local"] = [
+            keep_saved_paths(value, url)
+            for value, url in zip(df["image_paths_local"], df["url"])
+        ]
+        df["image_paths_local"] = df["image_paths_local"].astype(object)
+
+    return df_validated, df
+
+
+def finalize_outputs(
+    config: ScraperConfig,
+    df: pd.DataFrame,
+    df_validated: pd.DataFrame,
+    user_agent: str,
+    state_file: Path,
+) -> None:
+    """Writes CSV/history, downloads images, pushes fresh rows, and clears state."""
+    today_str = dt.datetime.today().strftime("%Y-%m-%d")
+
+    # Writes the snapshot before the image pipeline so CSV and history are
+    # available even if image work is interrupted.
+    df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
+    logger.info("Saved listings before image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
+
+    if config.mode == "weekly":
+        hist_path = DATA_DIR / "spitogatos_history_weekly.csv"
+    else:
+        hist_path = HISTORY_AGG_CSV
+
+    hist_path.parent.mkdir(exist_ok=True)
+
+    avg_price = None
+    clean_sample_size = 0
+    if "price_per_m2" in df.columns and "Μέγεθος" in df.columns:
+        df_calc = df_validated.copy()
+        df_calc["price_per_m2"] = pd.to_numeric(df_calc["price_per_m2"], errors="coerce")
+        df_calc["area_numeric"] = pd.to_numeric(df_calc["Μέγεθος"], errors="coerce")
+
+        df_calc = df_calc.dropna(subset=["price_per_m2", "area_numeric"])
+        df_calc = df_calc[
+            (df_calc["area_numeric"] >= 30) &
+            (df_calc["area_numeric"] <= 250) &
+            (df_calc["price_per_m2"] >= PPM2_MIN) &
+            (df_calc["price_per_m2"] <= PPM2_MAX)
+        ]
+
+        clean_sample_size = len(df_calc)
+
+        if clean_sample_size > 0:
+            weighted_sum = (df_calc["price_per_m2"] * df_calc["area_numeric"]).sum()
+            total_area = df_calc["area_numeric"].sum()
+
+            if total_area > 0:
+                avg_price = weighted_sum / total_area
+
+    record = {
+        "date": today_str,
+        "city": "Athens",
+        "price_per_m2": round(avg_price, 2) if avg_price is not None else None,
+        "sample_size": clean_sample_size
+    }
+
+    if hist_path.exists():
+        hist_df = pd.read_csv(hist_path)
+        updated_hist = pd.concat([hist_df, pd.DataFrame([record])], ignore_index=True)
+        updated_hist = updated_hist.drop_duplicates(subset=["date", "city"], keep="last")
+        updated_hist.to_csv(hist_path, index=False)
+    else:
+        pd.DataFrame([record]).to_csv(hist_path, index=False)
+
+    logger.info("Updated history | path=%s | date=%s | price_per_m2=%s | sample_size=%d",
+                hist_path, record["date"],
+                f"{record['price_per_m2']:.2f}" if record["price_per_m2"] is not None else "N/A",
+                record["sample_size"])
+
+    fresh_urls = set(df_validated["url"].dropna())
+    download_df = df[df["url"].isin(fresh_urls)] if config.full else None
+
+    image_error = None
+    try:
+        run_image_pipeline(
+            df,
+            today_str,
+            user_agent,
+            download_df=download_df,
+            active_urls=fresh_urls,
+        )
+    except Exception as exc:
+        image_error = exc
+        logger.exception("Image pipeline failed; continuing with backend push")
+
+    # Pushes the merged rows so image paths from the image pipeline are included
+    fresh_df = df[df["url"].isin(fresh_urls)]
+    push_failed = 0
+
+    if config.push_backend:
+        try:
+            result = push_to_backend(
+                fresh_df,
+                api_url=config.backend_url,
+                api_key=config.api_key
+            )
+            if result is None:
+                # Nothing was accepted. Keep the state for another finalize attempt
+                push_failed = len(fresh_df)
+            else:
+                push_failed = result[1]
+        except Exception:
+            push_failed = len(fresh_df)
+            logger.exception("Backend push failed")
+    else:
+        logger.info("Backend upload skipped (--push-backend not set)")
+
+    if image_error is None and push_failed == 0:
+        clear_scraper_state(state_file)
+    else:
+        logger.warning(
+            "State file kept | image_pipeline_failed=%s | push_failed=%d",
+            bool(image_error), push_failed
+        )
+
+
+def finalize_scrape_from_state(config: ScraperConfig, state: dict, state_file: Path) -> None:
+    """Finalizes a scrape whose browser work is already in state."""
+    if not scrape_state_is_complete(state):
+        logger.error("Refusing to finalize incomplete scrape state")
+        return
+
+    all_property_data = state.get("all_property_data") or []
+    if not all_property_data:
+        logger.error("Completed scrape state contains no listings")
+        return
+
+    df_validated, df = prepare_listing_frames(pd.DataFrame(all_property_data))
+    if df_validated is None:
+        logger.critical("No listings passed validation. Exiting...")
+        return
+
+    finalize_outputs(config, df, df_validated, IMAGE_ONLY_USER_AGENT, state_file)
 
 
 # Main Scraper Pipeline
@@ -1492,8 +1885,18 @@ def run_scraper(config: ScraperConfig):
     """
     # Extracts params
     max_pages = config.max_pages
-    image_download = config.full
-    mode = config.mode
+
+    # Loads state before the browser. A finished scrape only needs finalization
+    state_file = DATA_DIR / "scraper_state.json"
+    state = load_scraper_state(state_file)
+    all_property_data = state.get("all_property_data", [])
+    phase_1_complete = state.get("phase_1_complete", False)
+    last_detail_index = state.get("last_detail_index", -1)
+
+    if scrape_state_is_complete(state):
+        logger.info("Scrape state already complete; skipping browser setup")
+        finalize_scrape_from_state(config, state, state_file)
+        return
 
     # Initializes Display
     display = None
@@ -1543,32 +1946,41 @@ def run_scraper(config: ScraperConfig):
             display.stop()
         return
 
+    finalization_started = False
+    browser_broken = False
+
+    # Rotates the browser and marks it broken if rotation fails
+    def rotate_browser():
+        nonlocal browser, context, page, dynamic_user_agent, browser_broken
+        try:
+            browser, context, page, dynamic_user_agent = close_and_rotate(
+                browser, context, pw, launch_args, config.headless
+            )
+            return browser, context, page, dynamic_user_agent
+        except Exception:
+            logger.exception("Browser rotation failed; stopping browser work")
+            browser_broken = True
+            browser = context = page = None
+            dynamic_user_agent = None
+            raise
+
     try:
         # Loops through result pages for Spitogatos Athens
         base_search_url = "https://www.spitogatos.gr/enoikiaseis-katoikies/athina-kentro/selida_{}"
 
-        # State Management
-        state_file = DATA_DIR / "scraper_state.json"
-        state = {}
         if state_file.exists():
-            try:
-                with open(state_file, "r", encoding="utf-8") as f:
-                    state = json.load(f)
-                logger.info(
-                    "Resuming from saved state. Phase 1 complete: %s",
-                    state.get("phase_1_complete", False)
-                )
-            except Exception as e:
-                logger.warning("Failed to load state file: %s", e)
+            logger.info(
+                "Resuming from saved state. Phase 1 complete: %s",
+                state.get("phase_1_complete", False)
+            )
 
         start_page = state.get("last_page", 0) + 1
-        phase_1_complete = state.get("phase_1_complete", False)
-        all_property_data = state.get("all_property_data", [])
         all_property_urls = {d["url"] for d in all_property_data if "url" in d}
-        last_detail_index = state.get("last_detail_index", -1)
 
         cookies_accepted = False
         fresh_session = True
+        phase_1_end_of_results = False
+        phase_1_failed = False
 
         # STEP 1: Parse Search Pages
         if phase_1_complete:
@@ -1726,16 +2138,11 @@ def run_scraper(config: ScraperConfig):
                 state["last_page"] = page_num
                 state["all_property_data"] = all_property_data
                 if page_num % 10 == 0:
-                    try:
-                        temp_file = state_file.with_suffix(".tmp")
-                        with open(temp_file, "w", encoding="utf-8") as f:
-                            json.dump(state, f, ensure_ascii=False)
-                        temp_file.replace(state_file)
-                    except Exception as e:
-                        logger.warning("Failed to save state: %s", e)
+                    save_scraper_state(state_file, state)
 
             except Exception:
                 logger.exception("Error scraping search page | page=%d | url=%s", page_num, url)
+                phase_1_failed = True
                 break
         else:
             # this block runs only if the loop completed without break
@@ -1745,13 +2152,7 @@ def run_scraper(config: ScraperConfig):
 
         # Always persist state after Phase 1, whether it completed or broke
         state["all_property_data"] = all_property_data
-        try:
-            temp_file = state_file.with_suffix(".tmp")
-            with open(temp_file, "w", encoding="utf-8") as f:
-                json.dump(state, f, ensure_ascii=False)
-            temp_file.replace(state_file)
-        except Exception as e:
-            logger.warning("Failed to save state after Phase 1: %s", e)
+        save_scraper_state(state_file, state)
 
         # STEP 2: Enrich with Detail Pages
         if all_property_data:
@@ -1759,6 +2160,12 @@ def run_scraper(config: ScraperConfig):
 
             resume_index = last_detail_index + 1
             details_processed = 0
+            details_complete = True
+
+            # Records an unfinished Phase 2 before detail work starts. An
+            # interrupted run resumes with the browser instead of finalizing.
+            state["phase_2_complete"] = False
+            save_scraper_state(state_file, state)
 
             for i, data in enumerate(all_property_data):
                 if i < resume_index:
@@ -1788,6 +2195,7 @@ def run_scraper(config: ScraperConfig):
 
                     if not safe_get(page, url, retries=1):
                         logger.error("Persistent block after rotation | aborting Phase 2 | url=%s", url)
+                        details_complete = False
                         break
 
                 logger.info("Scraping detail page | listing=%d/%d | url=%s",
@@ -1827,13 +2235,7 @@ def run_scraper(config: ScraperConfig):
                 state["last_detail_index"] = i
                 state["all_property_data"] = all_property_data
                 if details_processed % 10 == 0:
-                    try:
-                        temp_file = state_file.with_suffix(".tmp")
-                        with open(temp_file, "w", encoding="utf-8") as f:
-                            json.dump(state, f, ensure_ascii=False)
-                        temp_file.replace(state_file)
-                    except Exception:
-                        pass
+                    save_scraper_state(state_file, state)
 
                 details_processed += 1
 
@@ -1841,240 +2243,45 @@ def run_scraper(config: ScraperConfig):
 
             # Always persist state after Phase 2, whether it completed or broke
             state["all_property_data"] = all_property_data
-            try:
-                temp_file = state_file.with_suffix(".tmp")
-                with open(temp_file, "w", encoding="utf-8") as f:
-                    json.dump(state, f, ensure_ascii=False)
-                temp_file.replace(state_file)
-            except Exception as e:
-                logger.warning("Failed to save state after Phase 2: %s", e)
+            state["phase_2_complete"] = details_complete
+            save_scraper_state(state_file, state)
 
         if not all_property_data:
             logger.critical("No data extracted. Exiting.")
             return
 
-        df_new = pd.DataFrame(all_property_data)
-
-        # Validation
-        df_validated = validate_df_with_report(df_new)
-
-        if df_validated.empty:
-            logger.critical("No listings passed validation. Exiting to protect dataset.")
+        if not (state.get("phase_1_complete") and state.get("phase_2_complete")):
+            logger.warning(
+                "Scrape incomplete; state kept | phase_1_complete=%s | phase_2_complete=%s",
+                bool(state.get("phase_1_complete")),
+                bool(state.get("phase_2_complete")),
+            )
             return
 
-        # Merges with History
-        df_old = pd.read_csv(LATEST_CSV) if LATEST_CSV.exists() else pd.DataFrame()
+        df_new = pd.DataFrame(all_property_data)
+        df_validated, df = prepare_listing_frames(df_new)
 
-        ideal_cols_order = [
-            'date_scraped', 'url', 'title', 'price', 'address', 'Μέγεθος', 'price_per_m2',
-            'floor', 'yearBuilt', 'bedrooms', 'bathrooms',
-            'Τύπος_ακινήτου', 'Διάρκεια_ενοικίασης',
-            'subtitle', 'description', 'images', 'rental_duration'
-        ]
+        if df_validated is None:
+            logger.critical("No listings passed validation. Exiting...")
+            return
 
-        # Creates a new list with the ideal cols that exist
-        ordered_cols = [col for col in ideal_cols_order if col in df_validated.columns]
-
-        # Adds all other remaining columns that weren't in the ideal list
-        other_cols = [col for col in df_validated.columns if col not in ordered_cols]
-
-        # Sets the DataFrame's column order
-        df_validated = df_validated[ordered_cols + other_cols]
-
-        if not df_old.empty:
-            df = (pd.concat([df_old, df_validated])
-                  .drop_duplicates(subset=["url"], keep="last").reset_index(drop=True))
-        else:
-            df = df_validated.reset_index(drop=True)
-
-        today_str = dt.datetime.today().strftime("%Y-%m-%d")
-
-        # Writes the snapshot before the image pipeline so the CSV, history and
-        # backend push are not held up by image downloads.
-        df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
-        logger.info("Saved listings before image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
-
-        # History aggregation (Weighted Average)
-        if mode == "weekly":
-            hist_path = DATA_DIR / "spitogatos_history_weekly.csv"
-        else:
-            hist_path = HISTORY_AGG_CSV
-
-        hist_path.parent.mkdir(exist_ok=True)
-
-        avg_price = None
-        clean_sample_size = 0
-        # Calculation of average price (area-weighted mean)
-        if "price_per_m2" in df.columns and "Μέγεθος" in df.columns:
-
-            df_calc = df_validated.copy()
-            df_calc["price_per_m2"] = pd.to_numeric(df_calc["price_per_m2"], errors="coerce")
-            df_calc["area_numeric"] = pd.to_numeric(df_calc["Μέγεθος"], errors="coerce")
-
-            # Deep Bounds Filtering for Statistical Accuracy
-            df_calc = df_calc.dropna(subset=["price_per_m2", "area_numeric"])
-            df_calc = df_calc[
-                (df_calc["area_numeric"] >= 30) &
-                (df_calc["area_numeric"] <= 250) &
-                (df_calc["price_per_m2"] >= PPM2_MIN) &
-                (df_calc["price_per_m2"] <= PPM2_MAX)
-                ]
-
-            # Effective sample size
-            clean_sample_size = len(df_calc)
-
-            # Computes weighted mean on cleaned data
-            if clean_sample_size > 0:
-                weighted_sum = (df_calc["price_per_m2"] * df_calc["area_numeric"]).sum()
-                total_area = df_calc["area_numeric"].sum()
-
-                if total_area > 0:
-                    avg_price = weighted_sum / total_area
-
-        record = {
-            "date": today_str,
-            "city": "Athens",
-            "price_per_m2": round(avg_price, 2) if avg_price else None,
-            "sample_size": clean_sample_size
-        }
-
-        # Appends or Creates
-        if hist_path.exists():
-            hist_df = pd.read_csv(hist_path)
-            updated_hist = pd.concat([hist_df, pd.DataFrame([record])], ignore_index=True)
-            updated_hist = updated_hist.drop_duplicates(subset=["date", "city"], keep="last")
-            updated_hist.to_csv(hist_path, index=False)
-        else:
-            pd.DataFrame([record]).to_csv(hist_path, index=False)
-
-        logger.info("Updated history | path=%s | date=%s | price_per_m2=%s | sample_size=%d",
-                    hist_path, record["date"],
-                    f"{record['price_per_m2']:.2f}" if record["price_per_m2"] else "N/A",
-                    record["sample_size"])
-
-        if config.push_backend:
-            push_to_backend(
-                df_validated,
-                api_url=config.backend_url,
-                api_key=config.api_key
-            )
-        else:
-            logger.info("Backend upload skipped (--push-backend not set)")
-
-        logger.info("Initializing metadata synchronization for image records")
-        IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-        current_ids = set()
-
-        for idx, row in df.iterrows():
-            if pd.isna(row.get('url')):
-                continue
-            lid = name_for_path(row['url'].split("/")[-1])
-            current_ids.add(lid)
-            meta_path = IMAGES_DIR / lid / "meta.json"
-            meta_path.parent.mkdir(parents=True, exist_ok=True)
-            meta = load_meta(meta_path)
-
-            if not meta:
-                meta = {
-                    "url": row['url'],
-                    "first_seen": today_str
-                }
-
-            meta["last_seen"] = today_str
-
-            save_meta(meta_path, meta)
-
-        # Downloads images only for listings from the current scrape. Older rows
-        # keep the image paths already stored in the CSV.
-        if image_download:
-            fresh_urls = set(df_validated["url"].dropna())
-            fresh_df = df[df["url"].isin(fresh_urls)]
-            logger.info(
-                "Image download pipeline starting | fresh_listings=%d | total_listings=%d | max_per_listing=%d",
-                len(fresh_df), len(df), MAX_IMAGES
-            )
-            for idx, row in fresh_df.iterrows():
-
-                listing_id = name_for_path(row['url'].split("/")[-1])
-                listing_folder = IMAGES_DIR / listing_id
-
-                existing_files = [
-                    p for p in listing_folder.glob("*")
-                    if p.is_file() and p.name != "meta.json"
-                ]
-                downloaded_paths = [str(p) for p in existing_files]
-                current_count = len(existing_files)
-
-                if current_count < MAX_IMAGES:
-                    logger.debug("Checking images | listing_id=%s | existing=%d/%d",
-                                 listing_id, current_count, MAX_IMAGES)
-
-                    for img_url in ensure_list(row.get("images", [])):
-                        if current_count >= MAX_IMAGES:
-                            break
-                        fname = filename_from_url(img_url)
-                        if not fname or (listing_folder / fname).exists():
-                            continue
-
-                        # Small delay between individual images
-                        time.sleep(random.uniform(0.5, 1.5))
-
-                        local = download_image(
-                            img_url,
-                            listing_folder,
-                            dynamic_user_agent,
-                            row['url']
-                        )
-                        if local:
-                            downloaded_paths.append(local)  # path string
-                            current_count += 1
-
-                    # Delay between listings that may have done image work.
-                    # Listings already at MAX_IMAGES make no requests.
-                    time.sleep(random.uniform(1, 2))
-
-                # Joins all local paths into a pipe-separated string
-                df.at[idx, "image_paths_local"] = "|".join(downloaded_paths) if downloaded_paths else None
-
-        # Garbage Collection Pipeline
-        today = dt.datetime.today()
-        logger.info("Running image garbage collection")
-
-        for folder in IMAGES_DIR.iterdir():
-            if folder.is_dir() and folder.name not in current_ids:
-                meta_path = folder / "meta.json"
-                meta = load_meta(meta_path)
-
-                if "last_seen" in meta:
-                    try:
-                        last_seen_date = dt.datetime.strptime(meta["last_seen"], "%Y-%m-%d")
-                        days_missing = (today - last_seen_date).days
-
-                        if days_missing >= GRACE_DAYS:
-                            shutil.rmtree(folder)
-                            logger.info("Garbage collection: deleted stale listing | folder=%s | days_missing=%d",
-                                        folder.name, days_missing)
-
-                    except Exception:
-                        logger.exception("Garbage collection error | folder=%s", folder.name)
-
-        # Persists image paths written during the image pipeline.
-        # Uses utf-8-sig for Excel to correctly read Greek characters.
-        df.to_csv(LATEST_CSV, index=False, encoding='utf-8-sig')
-        logger.info("Saved listings after image pipeline | count=%d | path=%s", len(df), LATEST_CSV)
-
-        # Clear state file on successful completion
-        if state_file.exists():
-            try:
-                state_file.unlink()
-                logger.info("Cleared state file after successful run.")
-            except Exception as e:
-                logger.warning("Could not clear state file: %s", e)
+        finalization_started = True
+        finalize_outputs(config, df, df_validated, dynamic_user_agent, state_file)
 
     finally:
         # Cleanup
         import sys
         exc_type, _, _ = sys.exc_info()
+
+        # Finalization either leaves state for a retry or clears it after a clean
+        # run. Do not recreate it here.
+        if not finalization_started and exc_type is not None:
+            logger.warning(
+                "Saving scraper state after interruption | reason=%s",
+                exc_type.__name__
+            )
+            state["all_property_data"] = all_property_data
+            save_scraper_state(state_file, state)
 
         logger.info("Shutting down browser")
         if exc_type is KeyboardInterrupt:
