@@ -2064,10 +2064,17 @@ def run_scraper(config: ScraperConfig):
                     cookies_accepted = accepted
                     fresh_session = False
 
+                selector_timed_out = False
+                page_html = ""
                 try:
                     page.wait_for_selector("article.ordered-element", timeout=WAIT_SECONDS * 1000)
                 except Exception:
+                    selector_timed_out = True
                     logger.warning("Timeout waiting for listings | page=%d | url=%s", page_num, url)
+                    try:
+                        page_html = page.content() or ""
+                    except Exception:
+                        page_html = ""
                     if config.debug:
                         DEBUG_DIR.mkdir(exist_ok=True)
                         page.screenshot(
@@ -2079,26 +2086,51 @@ def run_scraper(config: ScraperConfig):
                                 "w",
                                 encoding="utf-8"
                         ) as f:
-                            f.write(page.content())
-                    break
+                            f.write(page_html)
 
-                # Scrolls down slowly to trigger lazy loading
-                scroll_height = random.uniform(0.4, 0.8)
-                page.evaluate(f"window.scrollTo(0, document.body.scrollHeight * {scroll_height})")
-                time.sleep(random.uniform(2, 6))
-                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                time.sleep(random.uniform(2, 6))
+                    # Empty result pages also time out here. If earlier pages
+                    # found listings, check the HTML instead of failing the run.
+                    if all_property_data and page_html.strip() and not is_blocked(page):
+                        logger.info(
+                            "Selector timeout on loaded page; checking articles | page=%d",
+                            page_num
+                        )
+                    else:
+                        phase_1_failed = True
+                        break
 
-                soup = BeautifulSoup(page.content(), "html.parser")
+                if not selector_timed_out:
+                    # Scrolls down slowly to trigger lazy loading
+                    scroll_height = random.uniform(0.4, 0.8)
+                    page.evaluate(
+                        f"window.scrollTo(0, document.body.scrollHeight * {scroll_height})"
+                    )
+                    time.sleep(random.uniform(2, 6))
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                    time.sleep(random.uniform(2, 6))
+
+                soup = BeautifulSoup(page_html if selector_timed_out else page.content(), "html.parser")
                 articles = soup.find_all("article", class_="ordered-element")
 
                 if not articles:
-                    logger.warning("No listings found on page | page=%d | url=%s", page_num, url)
+                    if all_property_data:
+                        logger.info(
+                            "End of search results | page=%d | unique_listings=%d",
+                            page_num, len(all_property_data)
+                        )
+                        phase_1_end_of_results = True
+                    else:
+                        logger.warning("No listings found on first page | page=%d | url=%s", page_num, url)
+                        phase_1_failed = True
                     break
 
-                if len(articles) < 5:
-                    logger.warning("Suspiciously low article count (%d) on page %d - likely blocked", len(articles), page_num)
-                    break
+                low_article_count = len(articles) < 5
+                if low_article_count:
+                    logger.warning(
+                        "Treating low article count (%d) on page %d as end of results",
+                        len(articles), page_num
+                    )
+                    phase_1_end_of_results = True
 
                 for article in articles:
                     try:
@@ -2166,6 +2198,9 @@ def run_scraper(config: ScraperConfig):
                     except Exception:
                         logger.warning("Failed to parse article on page %d", page_num, exc_info=True)
 
+                if low_article_count:
+                    break
+
                 if page_num % 20 == 0:
                     logger.info("Deep sleep for IP cooldown | page=%d | duration=5-10 min", page_num)
                     time.sleep(random.uniform(300, 600))  # 5 to 10 minutes
@@ -2193,6 +2228,13 @@ def run_scraper(config: ScraperConfig):
             if not phase_1_complete:
                 state["phase_1_complete"] = True
                 logger.info("Phase 1 complete | unique_listings=%d", len(all_property_data))
+        if not phase_1_complete and phase_1_end_of_results and not phase_1_failed:
+            state["phase_1_complete"] = True
+            state["last_page"] = max_pages
+            logger.info(
+                "Phase 1 complete at end of results | page=%d | unique_listings=%d",
+                page_num, len(all_property_data)
+            )
 
         # Always persist state after Phase 1, whether it completed or broke
         state["all_property_data"] = all_property_data
