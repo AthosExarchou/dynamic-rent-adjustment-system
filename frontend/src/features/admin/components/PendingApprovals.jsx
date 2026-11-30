@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { MapPin, ClipboardCheck, Eye, Camera } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
@@ -13,15 +13,34 @@ import modalStyles from './AdminModals.module.css';
 const PAGE_SIZE = 9;
 
 export default function PendingApprovals() {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
   const [actionLoading, setActionLoading] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
   const toast = useToast();
+
+  const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  // Remember the current page so property details can link back here
+  const pageFrom = `${location.pathname}${location.search}`;
+
+  const handlePageChange = useCallback((newPage, options = {}) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newPage <= 1) {
+      nextParams.delete('page');
+    } else {
+      nextParams.set('page', String(newPage));
+    }
+    setSearchParams(nextParams, options);
+    if (!options.replace) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,11 +66,13 @@ export default function PendingApprovals() {
 
   // If listings shrink (e.g. after approval/rejection) and current page is out of bounds, adjust it
   useEffect(() => {
+    if (loading)
+      return;
     const maxPage = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
     if (currentPage > maxPage) {
-      setCurrentPage(maxPage);
+      handlePageChange(maxPage, { replace: true });
     }
-  }, [listings.length, currentPage]);
+  }, [listings.length, currentPage, loading, handlePageChange]);
 
   const paginatedListings = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
@@ -140,7 +161,7 @@ export default function PendingApprovals() {
           return (
             <div key={l.id} className={styles.card}>
               <div className={styles.imageWrapper}>
-                <Link to={`/listings/${l.id}`} target="_blank" rel="noopener noreferrer" className={styles.imageLink} aria-label={`View details for ${l.title}`}>
+                <Link to={`/listings/${l.id}`} state={{ from: pageFrom }} className={styles.imageLink} aria-label={`View details for ${l.title}`}>
                   <img
                     src={cardImageUrl} referrerPolicy="no-referrer"
                     alt={hasImages ? l.title : 'Generic demo preview'}
@@ -195,8 +216,7 @@ export default function PendingApprovals() {
                 </button>
                 <Link
                   to={`/listings/${l.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  state={{ from: pageFrom }}
                   className={styles.viewBtn}
                 >
                   <Eye size={16} /> View Details
@@ -220,7 +240,7 @@ export default function PendingApprovals() {
           currentPage={currentPage}
           totalItems={listings.length}
           pageSize={PAGE_SIZE}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
         />
       )}
 
