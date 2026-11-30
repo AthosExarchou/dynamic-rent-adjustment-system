@@ -6,6 +6,7 @@ import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
 import { TENANT_CONSTRAINTS } from '../models/tenant';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
+import { getBackLabel } from '../../../shared/utils/routeUtils';
 import styles from './TenantForm.module.css';
 
 export default function TenantForm() {
@@ -15,6 +16,9 @@ export default function TenantForm() {
   const location = useLocation();
   const toast = useToast();
   const fromListingDetail = location.state?.fromListingDetail;
+  // The list page the user came from, passed by the page that linked here
+  const returnTo = location.state?.from || '/listings';
+  const returnLabel = getBackLabel(returnTo);
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
@@ -28,7 +32,7 @@ export default function TenantForm() {
     if (fromListingDetail) {
       navigate(-1);
     } else {
-      navigate(`/listings/${listingId}`, { replace: true });
+      navigate(`/listings/${listingId}`, { replace: true, state: { from: returnTo } });
     }
   };
 
@@ -82,7 +86,7 @@ export default function TenantForm() {
       await apiClient(`/tenant/rent/${listingId}`, requestOptions);
       if (!isTenant) await refreshUser();
       toast.success('Application submitted successfully!');
-      navigate('/listings');
+      navigate(returnTo);
     } catch (err) {
       const msg = err.message || 'Failed to submit application. Profile may already exist or there was a server error.';
       setError(msg);
@@ -125,8 +129,8 @@ export default function TenantForm() {
                     : `You are currently renting another property (Property #${rentingListingId}). Platform rules permit renting only one property at a time.`}
                 </span>
                 <div style={{ marginTop: '0.75rem' }}>
-                  <Link to="/listings" className={styles.backLinkBtn}>
-                    Return to Listings
+                  <Link to={returnTo} className={styles.backLinkBtn}>
+                    {returnLabel}
                   </Link>
                 </div>
               </div>
@@ -138,8 +142,8 @@ export default function TenantForm() {
                 <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Application Already Submitted</strong>
                 <span>You have already submitted a rental application for this listing. The owner will review it shortly.</span>
                 <div style={{ marginTop: '0.75rem' }}>
-                  <Link to="/listings" className={styles.backLinkBtn}>
-                    Return to Listings
+                  <Link to={returnTo} className={styles.backLinkBtn}>
+                    {returnLabel}
                   </Link>
                 </div>
               </div>

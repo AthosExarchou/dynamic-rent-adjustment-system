@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import { AlertCircle, Lock, UploadCloud, X, Check, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../auth';
 import apiClient from '../../../shared/api/client';
@@ -37,6 +37,7 @@ export default function ListingForm() {
   const isEditMode = Boolean(listingId);
   const { user, roles, refreshUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const fileInputRef = useRef(null);
   const objectUrlsRef = useRef(new Set());
@@ -61,6 +62,11 @@ export default function ListingForm() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const isOwner = roles.includes('OWNER');
+  // Return to the My Properties page the user came from
+  const returnPath = location.state?.from || location.state?.listFrom;
+  const backToMyListings = returnPath?.startsWith('/my-listings')
+    ? returnPath
+    : '/my-listings';
   const willResetToPending = isEditMode && !isRented && !roles.includes('ADMIN') && (currentListingStatus === 'APPROVED' || currentListingStatus === 'REJECTED');
 
   useEffect(() => {
@@ -279,18 +285,21 @@ export default function ListingForm() {
       if (isEditMode) {
         if (roles.includes('ADMIN')) {
           toast.success('Listing updated successfully.');
-          navigate(`/listings/${listingId}`);
+          navigate(
+            `/listings/${listingId}`,
+            location.state?.listFrom ? { state: { from: location.state.listFrom } } : undefined
+          );
         } else {
           toast.success(
             willResetToPending
               ? 'Listing updated successfully! Your property is pending admin approval.'
               : 'Listing updated successfully.'
           );
-          navigate('/my-listings');
+          navigate(backToMyListings);
         }
       } else {
         toast.success('Listing created successfully! Awaiting admin approval.');
-        navigate('/my-listings');
+        navigate(backToMyListings);
       }
     } catch (err) {
       const errorMsg = err.message || (isEditMode ? 'Failed to update listing.' : 'Failed to submit listing. Please correct form validation errors.');
@@ -343,7 +352,8 @@ export default function ListingForm() {
           </div>
           <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
             <Link
-              to={roles.includes('ADMIN') ? `/listings/${listingId}` : '/my-listings'}
+              to={roles.includes('ADMIN') ? `/listings/${listingId}` : backToMyListings}
+              state={roles.includes('ADMIN') && location.state?.listFrom ? { from: location.state.listFrom } : undefined}
               className={styles.backActionBtn}
               style={{ textDecoration: 'none', display: 'inline-block' }}
             >
