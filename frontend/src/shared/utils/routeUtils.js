@@ -38,3 +38,16 @@ export const isNavigablePath = (pathname) => {
   if (!pathname) return false;
   return NAVIGABLE_ROUTES.some((pattern) => matchPath({ path: pattern, end: true }, pathname) !== null);
 };
+
+/**
+ * Label for a link that returns to the list page a user came from.
+ * @param {string} path
+ * @returns {string}
+ */
+export const getBackLabel = (path) => {
+  if (path.startsWith('/my-listings')) return 'Back to My Properties';
+  if (path.startsWith('/my-applications')) return 'Back to My Applications';
+  if (path.startsWith('/favourites')) return 'Back to Favourites';
+  if (path.startsWith('/admin/approvals')) return 'Back to Approval Queue';
+  return 'Back to Listings';
+};

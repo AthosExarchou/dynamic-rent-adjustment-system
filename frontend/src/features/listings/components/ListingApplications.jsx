@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import { User, Mail, Phone, Users, CheckCircle, XCircle, ArrowLeft, Home, UserMinus, Calendar, FileText } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
@@ -23,6 +23,8 @@ const formatAppliedDate = (dateString) => {
 
 export default function ListingApplications() {
   const { listingId } = useParams();
+  const location = useLocation();
+  const backPath = location.state?.from || '/my-listings';
   const [listing, setListing] = useState(null);
   const [applicants, setApplicants] = useState([]);
   const [tenant, setTenant] = useState(null);
@@ -121,7 +123,7 @@ export default function ListingApplications() {
   return (
     <div className={styles.container}>
       <div className={styles.topActions}>
-        <Link to="/my-listings" className={styles.backLink}>
+        <Link to={backPath} className={styles.backLink}>
           <ArrowLeft size={18} /> Back to My Properties
         </Link>
       </div>

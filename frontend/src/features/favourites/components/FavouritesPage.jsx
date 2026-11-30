@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Heart,
   Building2,
@@ -51,13 +51,32 @@ export default function FavouritesPage() {
   } = useFavourites();
   const { isAuthenticated, user, roles } = useAuth();
   const toast = useToast();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('newest');
-  const [currentPage, setCurrentPage] = useState(1);
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
   const [platformAvgPricePerM2, setPlatformAvgPricePerM2] = useState(null);
 
   const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
+
+  const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  // Remember the current page so property details can link back here
+  const pageFrom = `${location.pathname}${location.search}`;
+
+  const handlePageChange = useCallback((newPage) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (newPage <= 1) {
+        next.delete('page');
+      } else {
+        next.set('page', String(newPage));
+      }
+      return next;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -110,17 +129,40 @@ export default function FavouritesPage() {
   }, [favourites, searchTerm, sortBy]);
 
   // Reset to page 1 whenever search keyword or sorting changes
+  const filterKey = `${searchTerm}::${sortBy}`;
+  const previousFilterKeyRef = useRef(null);
   useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, sortBy]);
+    if (previousFilterKeyRef.current === null) {
+      previousFilterKeyRef.current = filterKey;
+      return;
+    }
+    if (previousFilterKeyRef.current === filterKey) return;
+    previousFilterKeyRef.current = filterKey;
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.delete('page');
+      return next;
+    }, { replace: true });
+  }, [filterKey, setSearchParams]);
 
   // Ensure current page does not exceed available pages
   useEffect(() => {
+    // Skip while loading and while the list is still empty, so a page restored
+    // from the URL is not reset before the favourites have been fetched.
+    if (loading || displayedListings.length === 0) return;
     const maxPage = Math.max(1, Math.ceil(displayedListings.length / PAGE_SIZE));
     if (currentPage > maxPage) {
-      setCurrentPage(maxPage);
+      setSearchParams(prev => {
+        const next = new URLSearchParams(prev);
+        if (maxPage <= 1) {
+          next.delete('page');
+        } else {
+          next.set('page', String(maxPage));
+        }
+        return next;
+      }, { replace: true });
     }
-  }, [displayedListings.length, currentPage]);
+  }, [displayedListings.length, currentPage, loading, setSearchParams]);
 
   const paginatedListings = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
@@ -308,7 +350,7 @@ export default function FavouritesPage() {
               <div key={listing.id} className={styles.card}>
                 <div className={styles.imageWrapper}>
                   <FavouriteButton listing={listing} variant="card" />
-                  <Link to={`/listings/${listing.id}`} className={styles.imageLink} aria-label={`View details for ${listing.title}`}>
+                  <Link to={`/listings/${listing.id}`} state={{ from: pageFrom }} className={styles.imageLink} aria-label={`View details for ${listing.title}`}>
                     <img
                       src={cardImageUrl} referrerPolicy="no-referrer"
                       alt={hasImages ? listing.title : 'Generic demo preview'}
@@ -393,6 +435,7 @@ export default function FavouritesPage() {
                 <div className={styles.cardFooter}>
                   <Link
                     to={`/listings/${listing.id}`}
+                    state={{ from: pageFrom }}
                     className={styles.viewBtn}
                   >
                     <Search size={16} /> View Details
@@ -401,6 +444,7 @@ export default function FavouritesPage() {
                   {isUserOnly && !listing.rented && listing.status !== 'RENTED' && (
                     <Link
                       to={`/tenant/rent/${listing.id}`}
+                      state={{ from: pageFrom }}
                       className={styles.applyBtn}
                     >
                       Apply for Rental
@@ -419,7 +463,7 @@ export default function FavouritesPage() {
           currentPage={currentPage}
           totalItems={displayedListings.length}
           pageSize={PAGE_SIZE}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
         />
       )}
 

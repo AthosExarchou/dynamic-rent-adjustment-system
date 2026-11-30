@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Building2,
   MapPin,
@@ -76,6 +76,7 @@ const offsetDateStr = (dateStr, daysOffset) => {
 
 export default function ListingList() {
   const { isAuthenticated, roles } = useAuth();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
   const [avgPricePerM2, setAvgPricePerM2] = useState(null);
@@ -151,6 +152,9 @@ export default function ListingList() {
     setSearchParams(nextParams);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [searchParams, setSearchParams]);
+
+  // Remember the current page and filters so the detail page can link back here
+  const detailFrom = `${location.pathname}${location.search}`;
 
   // Whenever filter search parameters change, fetch and filter listings
   useEffect(() => {
@@ -713,7 +717,7 @@ export default function ListingList() {
               <div key={l.id} className={styles.card}>
                 <div className={styles.imageWrapper}>
                   <FavouriteButton listing={l} variant="card" />
-                  <Link to={`/listings/${l.id}`} className={styles.imageLink} aria-label={`View details for ${l.title}`}>
+                  <Link to={`/listings/${l.id}`} state={{ from: detailFrom }} className={styles.imageLink} aria-label={`View details for ${l.title}`}>
                     <img
                       src={cardImageUrl} referrerPolicy="no-referrer"
                       alt={hasImages ? l.title : 'Generic demo preview'}
@@ -758,7 +762,7 @@ export default function ListingList() {
                 </div>
 
                 <div className={styles.cardFooter}>
-                  <Link to={`/listings/${l.id}`} className={`${styles.btn} ${styles.btnOutlinePrimary} ${styles.actionBtn}`}>
+                  <Link to={`/listings/${l.id}`} state={{ from: detailFrom }} className={`${styles.btn} ${styles.btnOutlinePrimary} ${styles.actionBtn}`}>
                     <Search size={16} /> View Details
                   </Link>
                   {isUserOnly && (
@@ -771,7 +775,7 @@ export default function ListingList() {
                         <Check size={16} /> Applied
                       </span>
                     ) : (
-                      <Link to={`/tenant/rent/${l.id}`} className={`${styles.btn} ${styles.btnPrimary} ${styles.actionBtn}`}>
+                      <Link to={`/tenant/rent/${l.id}`} state={{ from: detailFrom }} className={`${styles.btn} ${styles.btnPrimary} ${styles.actionBtn}`}>
                         Apply for Rental
                       </Link>
                     )

@@ -28,6 +28,7 @@ import apiClient from '../../../shared/api/client';
 import { useAuth } from '../../auth';
 import { FavouriteButton } from '../../favourites';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
+import { getBackLabel } from '../../../shared/utils/routeUtils';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import { LocationMap } from '../../../shared/components/Map';
 import styles from './ListingDetail.module.css';
@@ -39,7 +40,7 @@ export default function ListingDetail() {
   const { id } = useParams();
   const location = useLocation();
   const backPath = location.state?.from || '/listings';
-  const backLabel = location.state?.from === '/my-listings' ? 'Back to My Properties' : 'Back to Listings';
+  const backLabel = getBackLabel(backPath);
   const { isAuthenticated, user, roles } = useAuth();
   const [listing, setListing] = useState(null);
   const [avgPricePerM2, setAvgPricePerM2] = useState(null);
@@ -184,7 +185,7 @@ export default function ListingDetail() {
   if (error || !listing) return (
     <div className={styles.loadingContainer}>
       <p>{error || "Listing not found."}</p>
-      <Link to="/listings" className={styles.backLink}>Return to listings</Link>
+      <Link to={backPath} className={styles.backLink}>{backLabel}</Link>
     </div>
   );
 
@@ -422,7 +423,7 @@ export default function ListingDetail() {
             {canEdit && !listing.rented && listing.status !== 'RENTED' && (
               <Link
                 to={`/listings/edit/${listing.id}`}
-                state={{ from: `/listings/${listing.id}` }}
+                state={{ from: `/listings/${listing.id}`, listFrom: backPath }}
                 className={`${styles.btn} ${styles.btnEdit}`}
               >
                 <Pencil size={18} /> Edit Property
@@ -464,7 +465,7 @@ export default function ListingDetail() {
               ) : (
                 <Link
                   to={`/tenant/rent/${listing.id}`}
-                  state={{ fromListingDetail: true }}
+                  state={{ fromListingDetail: true, from: backPath }}
                   className={`${styles.btn} ${styles.btnPrimary}`}
                 >
                   <PenSquare size={18} /> Apply for Rental

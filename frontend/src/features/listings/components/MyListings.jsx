@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { MapPin, Building2, Eye, Pencil, Trash2, Users, Power, PowerOff, AlertCircle, Lock, Camera, Plus } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useAuth } from '../../auth';
@@ -21,14 +21,33 @@ const truncateTitle = (title, maxLength = 35) => {
 export default function MyListings() {
   const { roles } = useAuth();
   const toast = useToast();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canCreateListing = !roles.includes('ADMIN');
   const [listings, setListings] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [listingToDelete, setListingToDelete] = useState(null);
   const [listingToToggle, setListingToToggle] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
+
+  const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  // Remember the current page so detail and applications pages can link back here
+  const pageFrom = `${location.pathname}${location.search}`;
+
+  const handlePageChange = useCallback((newPage, options = {}) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newPage <= 1) {
+      nextParams.delete('page');
+    } else {
+      nextParams.set('page', String(newPage));
+    }
+    setSearchParams(nextParams, options);
+    if (!options.replace) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,11 +73,12 @@ export default function MyListings() {
 
   // Adjust current page if listings shrink (e.g. after deletion)
   useEffect(() => {
+    if (loading) return;
     const maxPage = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
     if (currentPage > maxPage) {
-      setCurrentPage(maxPage);
+      handlePageChange(maxPage, { replace: true });
     }
-  }, [listings.length, currentPage]);
+  }, [listings.length, currentPage, loading, handlePageChange]);
 
   const paginatedListings = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
@@ -133,7 +153,7 @@ export default function MyListings() {
           return (
             <div key={l.id} className={`${styles.card} ${styles.cardHover}`}>
               <div className={styles.imageWrapper}>
-                <Link to={`/listings/${l.id}`} state={{ from: '/my-listings' }} className={styles.imageLink} aria-label={`View ${l.title}`}>
+                <Link to={`/listings/${l.id}`} state={{ from: pageFrom }} className={styles.imageLink} aria-label={`View ${l.title}`}>
                   <img
                     src={cardImageUrl} referrerPolicy="no-referrer"
                     alt={hasImages ? l.title : 'Generic demo preview'}
@@ -195,7 +215,7 @@ export default function MyListings() {
                 )}
 
                 <div className={styles.cardFooter}>
-                  <Link to={`/listings/${l.id}`} state={{ from: '/my-listings' }} className={`${styles.btn} ${styles.btnOutlineSecondary}`}>
+                  <Link to={`/listings/${l.id}`} state={{ from: pageFrom }} className={`${styles.btn} ${styles.btnOutlineSecondary}`}>
                     <Eye size={16} /> View
                   </Link>
 
@@ -208,12 +228,12 @@ export default function MyListings() {
                       <Lock size={14} /> Edit
                     </button>
                   ) : (
-                    <Link to={`/listings/edit/${l.id}`} className={`${styles.btn} ${styles.btnEdit}`} title="Edit property details">
+                    <Link to={`/listings/edit/${l.id}`} state={{ from: pageFrom }} className={`${styles.btn} ${styles.btnEdit}`} title="Edit property details">
                       <Pencil size={16} /> Edit
                     </Link>
                   )}
 
-                  <Link to={`/my-listings/${l.id}/apps`} className={`${styles.btn} ${styles.btnPrimary}`}>
+                  <Link to={`/my-listings/${l.id}/apps`} state={{ from: pageFrom }} className={`${styles.btn} ${styles.btnPrimary}`}>
                     <Users size={16} /> Applications
                   </Link>
 
@@ -259,7 +279,7 @@ export default function MyListings() {
           currentPage={currentPage}
           totalItems={listings.length}
           pageSize={PAGE_SIZE}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
         />
       )}
 
