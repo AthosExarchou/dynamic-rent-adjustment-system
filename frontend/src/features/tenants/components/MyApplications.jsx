@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   FileText,
   Home,
@@ -13,7 +13,10 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
+import { Pagination } from '../../../shared/components/Pagination';
 import styles from './MyApplications.module.css';
+
+const PAGE_SIZE = 9;
 
 const formatAppliedDate = (dateString) => {
   if (!dateString) return null;
@@ -34,11 +37,11 @@ const resolveImage = (image) => {
   return image ? (getImageUrl(image) || DEFAULT_LISTING_IMAGE) : DEFAULT_LISTING_IMAGE;
 };
 
-function PropertyThumb({ listing }) {
+function PropertyThumb({ listing, from }) {
   const hasImage = Boolean(listing.image);
   return (
     <div className={styles.imageWrapper}>
-      <Link to={`/listings/${listing.listingId}`} className={styles.imageLink} aria-label={`View ${listing.title || 'property'}`}>
+      <Link to={`/listings/${listing.listingId}`} state={{ from }} className={styles.imageLink} aria-label={`View ${listing.title || 'property'}`}>
         <img
           src={resolveImage(listing.image)}
           referrerPolicy="no-referrer"
@@ -92,10 +95,30 @@ function ListingDetails({ listing }) {
 }
 
 export default function MyApplications() {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [applications, setApplications] = useState([]);
   const [rentingListing, setRentingListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  // Remember the current page so property details can link back here
+  const pageFrom = `${location.pathname}${location.search}`;
+
+  const handlePageChange = useCallback((newPage, options = {}) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (newPage <= 1) {
+      nextParams.delete('page');
+    } else {
+      nextParams.set('page', String(newPage));
+    }
+    setSearchParams(nextParams, options);
+    if (!options.replace) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,6 +144,20 @@ export default function MyApplications() {
     fetchApplications();
     return () => controller.abort();
   }, []);
+
+  // Keep the current page in range when the number of applications changes
+  useEffect(() => {
+    if (loading) return;
+    const maxPage = Math.max(1, Math.ceil(applications.length / PAGE_SIZE));
+    if (currentPage > maxPage) {
+      handlePageChange(maxPage, { replace: true });
+    }
+  }, [applications.length, currentPage, loading, handlePageChange]);
+
+  const paginatedApplications = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return applications.slice(start, start + PAGE_SIZE);
+  }, [applications, currentPage]);
 
   const hasAnything = Boolean(rentingListing) || applications.length > 0;
 
@@ -162,7 +199,7 @@ export default function MyApplications() {
               </h5>
 
               <div className={`${styles.card} ${styles.rentalCard}`}>
-                <PropertyThumb listing={rentingListing} />
+                <PropertyThumb listing={rentingListing} from={pageFrom} />
                 <div className={styles.cardContent}>
                   <div className={styles.statusRow}>
                     <span className={`${styles.badge} ${styles.badgeRenting}`}>
@@ -175,6 +212,7 @@ export default function MyApplications() {
                   <div className={styles.cardFooter}>
                     <Link
                       to={`/listings/${rentingListing.listingId}`}
+                      state={{ from: pageFrom }}
                       className={`${styles.btn} ${styles.btnOutlineSecondary}`}
                     >
                       View Property
@@ -193,13 +231,13 @@ export default function MyApplications() {
               </h5>
 
               <div className={styles.grid}>
-                {applications.map((app) => {
+                {paginatedApplications.map((app) => {
                   const appliedDate = formatAppliedDate(app.appliedAt);
                   const listingUnavailable = app.status && app.status !== 'APPROVED';
 
                   return (
                     <div key={app.applicationId ?? `listing-${app.listingId}`} className={`${styles.card} ${styles.cardHover}`}>
-                      <PropertyThumb listing={app} />
+                      <PropertyThumb listing={app} from={pageFrom} />
                       <div className={styles.cardContent}>
                         <div className={styles.statusRow}>
                           <span className={`${styles.badge} ${styles.badgePending}`}>
@@ -231,6 +269,7 @@ export default function MyApplications() {
                         <div className={styles.cardFooter}>
                           <Link
                             to={`/listings/${app.listingId}`}
+                            state={{ from: pageFrom }}
                             className={`${styles.btn} ${styles.btnOutlineSecondary}`}
                           >
                             View Property
@@ -241,6 +280,13 @@ export default function MyApplications() {
                   );
                 })}
               </div>
+
+              <Pagination
+                currentPage={currentPage}
+                totalItems={applications.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={handlePageChange}
+              />
             </section>
           )}
         </>
