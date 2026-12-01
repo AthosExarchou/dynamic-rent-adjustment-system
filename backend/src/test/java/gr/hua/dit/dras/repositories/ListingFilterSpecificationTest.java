@@ -3,6 +3,8 @@ package gr.hua.dit.dras.repositories;
 /* imports */
 import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.Listing;
+import gr.hua.dit.dras.entities.Owner;
+import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
 import gr.hua.dit.dras.model.enums.RentalDuration;
@@ -40,10 +42,15 @@ class ListingFilterSpecificationTest {
     private Listing listingKypseliFlat;
     private Listing listingPendingApartment;
     private Listing listingRejectedMaisonette;
+    private Owner owner;
+    private Owner otherOwner;
 
     @BeforeEach
     void setUp() {
         listingService = new ListingService(listingRepository, mock(OwnerService.class), mock(TenantService.class));
+
+        owner = createOwner("ownerFilter", "owner.filter@example.com");
+        otherOwner = createOwner("otherOwnerFilter", "other.owner.filter@example.com");
 
         // Panormou Studio
         listingPanormouStudio = createListing(
@@ -105,8 +112,24 @@ class ListingFilterSpecificationTest {
                 3, 2, 2020, false, ListingStatus.REJECTED
         );
 
+        listingPanormouStudio.setOwner(owner);
+        listingPendingApartment.setOwner(owner);
+        listingGlyfadaPenthouse.setOwner(otherOwner);
+
         entityManager.flush();
         entityManager.clear();
+    }
+
+    private Owner createOwner(String username, String email) {
+        User user = new User();
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPassword("password");
+        entityManager.persistAndFlush(user);
+
+        Owner owner = new Owner("Filter", "Owner", "+30" + username.hashCode(), false);
+        owner.setUser(user);
+        return entityManager.persistAndFlush(owner);
     }
 
     private Listing createListing(String title, String subtitle, String description,
@@ -160,6 +183,64 @@ class ListingFilterSpecificationTest {
                         listingGlyfadaPenthouse.getId(),
                         listingKifisiaMaisonette.getId(),
                         listingKypseliFlat.getId()
+                );
+    }
+
+    @Test
+    @DisplayName("Filtered listings are ordered by updatedAt descending, then id descending")
+    void filter_DefaultFilter_HasStableOrder() {
+        Instant now = Instant.now();
+        setUpdatedAtNative(listingKypseliFlat.getId(), now.minus(1, ChronoUnit.DAYS));
+        setUpdatedAtNative(listingPanormouStudio.getId(), now.minus(2, ChronoUnit.DAYS));
+        setUpdatedAtNative(listingKifisiaMaisonette.getId(), now.minus(3, ChronoUnit.DAYS));
+        setUpdatedAtNative(listingGlyfadaPenthouse.getId(), now.minus(4, ChronoUnit.DAYS));
+
+        ListingFilterDTO filter = new ListingFilterDTO();
+        assertThat(listingService.filterListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(
+                        listingKypseliFlat.getId(),
+                        listingPanormouStudio.getId(),
+                        listingKifisiaMaisonette.getId(),
+                        listingGlyfadaPenthouse.getId()
+                );
+
+        Instant sharedTime = now.minus(10, ChronoUnit.DAYS);
+        setUpdatedAtNative(listingPanormouStudio.getId(), sharedTime);
+        setUpdatedAtNative(listingGlyfadaPenthouse.getId(), sharedTime);
+        setUpdatedAtNative(listingKifisiaMaisonette.getId(), sharedTime);
+        setUpdatedAtNative(listingKypseliFlat.getId(), sharedTime);
+
+        assertThat(listingService.filterListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(
+                        listingKypseliFlat.getId(),
+                        listingKifisiaMaisonette.getId(),
+                        listingGlyfadaPenthouse.getId(),
+                        listingPanormouStudio.getId()
+                );
+    }
+
+    @Test
+    @DisplayName("Unfiltered listings use the same order as filtered listings")
+    void getListings_DefaultOrder() {
+        Instant sharedTime = Instant.now().minus(10, ChronoUnit.DAYS);
+        setUpdatedAtNative(listingPanormouStudio.getId(), sharedTime);
+        setUpdatedAtNative(listingPendingApartment.getId(), sharedTime);
+        setUpdatedAtNative(listingKypseliFlat.getId(), sharedTime);
+        setUpdatedAtNative(listingGlyfadaPenthouse.getId(), sharedTime);
+        setUpdatedAtNative(listingKifisiaMaisonette.getId(), sharedTime);
+        setUpdatedAtNative(listingRejectedMaisonette.getId(), sharedTime);
+
+        assertThat(listingService.getListings())
+                .extracting(Listing::getId)
+                .containsExactly(
+                        listingRejectedMaisonette.getId(),
+                        listingPendingApartment.getId(),
+                        listingKypseliFlat.getId(),
+                        listingKifisiaMaisonette.getId(),
+                        listingGlyfadaPenthouse.getId(),
+                        listingPanormouStudio.getId()
                 );
     }
 
@@ -590,5 +671,78 @@ class ListingFilterSpecificationTest {
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEmpty();
+    }
+
+    /* Owner and pending approval filters */
+
+    @Test
+    @DisplayName("Owner filter is scoped to the owner and applies status and shared criteria")
+    void filterOwnerListings_ScopedToOwnerAndStatus() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setStatus(ListingStatus.APPROVED);
+        filter.setType(PropertyType.STUDIO);
+
+        assertThat(listingService.filterOwnerListings(owner, filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPanormouStudio.getId());
+
+        filter = new ListingFilterDTO();
+        filter.setStatus(ListingStatus.PENDING);
+
+        assertThat(listingService.filterOwnerListings(owner, filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPendingApartment.getId());
+
+        assertThat(listingService.filterOwnerListings(otherOwner, new ListingFilterDTO()))
+                .extracting(Listing::getId)
+                .containsExactly(listingGlyfadaPenthouse.getId());
+    }
+
+    @Test
+    @DisplayName("Pending approval filter keeps the PENDING status and applies shared criteria")
+    void filterPendingListings_FixedStatusAndCriteria() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setSearch("Center");
+
+        assertThat(listingService.filterPendingListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPendingApartment.getId());
+
+        filter = new ListingFilterDTO();
+        filter.setStatus(ListingStatus.APPROVED); // ignored by the pending approval query
+
+        assertThat(listingService.filterPendingListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPendingApartment.getId());
+    }
+
+    @Test
+    @DisplayName("Listing id filter selects one listing and still respects page scope")
+    void filter_Id_SelectsExactListing() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setId(listingKypseliFlat.getId());
+
+        assertThat(listingService.filterListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingKypseliFlat.getId());
+
+        filter = new ListingFilterDTO();
+        filter.setId(listingPendingApartment.getId());
+
+        assertThat(listingService.filterPendingListings(filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPendingApartment.getId());
+
+        /* An approved listing id must not leak into the pending approval queue */
+        filter = new ListingFilterDTO();
+        filter.setId(listingKypseliFlat.getId());
+
+        assertThat(listingService.filterPendingListings(filter)).isEmpty();
+
+        /* A pending listing id must not leak into the public filter */
+        filter = new ListingFilterDTO();
+        filter.setId(listingPendingApartment.getId());
+
+        assertThat(listingService.filterListings(filter)).isEmpty();
     }
 }

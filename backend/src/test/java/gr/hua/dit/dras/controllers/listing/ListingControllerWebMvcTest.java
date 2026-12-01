@@ -124,12 +124,35 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "ADMIN")
     void getForApproval_Admin_ReturnsOk() throws Exception {
         Listing listing = createTestListing(2, "Pending Listing", ListingStatus.PENDING);
-        when(listingService.getPendingListings()).thenReturn(List.of(listing));
+        when(listingService.filterPendingListings(any(ListingFilterDTO.class))).thenReturn(List.of(listing));
 
         mockMvc.perform(get("/listings/forapproval"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(2))
                 .andExpect(jsonPath("$[0].title").value("Pending Listing"));
+
+        verify(listingService).filterPendingListings(any(ListingFilterDTO.class));
+    }
+
+    @Test
+    @DisplayName("GET /listings/forapproval with filters binds the DTO and uses the filtered query")
+    @WithMockUser(authorities = "ADMIN")
+    void getForApproval_WithFilters_BindsFilterDtoAndReturnsOk() throws Exception {
+        Listing listing = createTestListing(12, "Pending Studio", ListingStatus.PENDING);
+        when(listingService.filterPendingListings(any(ListingFilterDTO.class))).thenReturn(List.of(listing));
+
+        mockMvc.perform(get("/listings/forapproval")
+                        .param("search", "Studio")
+                        .param("minPrice", "300")
+                        .param("type", "STUDIO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(12));
+
+        ArgumentCaptor<ListingFilterDTO> captor = ArgumentCaptor.forClass(ListingFilterDTO.class);
+        verify(listingService).filterPendingListings(captor.capture());
+        assertThat(captor.getValue().getSearch()).isEqualTo("Studio");
+        assertThat(captor.getValue().getMinPrice()).isEqualTo(300);
+        assertThat(captor.getValue().getType()).isEqualTo(PropertyType.STUDIO);
     }
 
     @Test
@@ -225,12 +248,39 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "OWNER")
     void myListings_AuthenticatedOwner_ReturnsOk() throws Exception {
         Listing listing = createTestListing(10, "Owner Prop", ListingStatus.APPROVED);
-        when(listingApplicationService.getOwnerListingsForCurrentUser()).thenReturn(List.of(listing));
+        when(listingApplicationService.getOwnerListingsForCurrentUser(any(ListingFilterDTO.class)))
+                .thenReturn(List.of(listing));
 
         mockMvc.perform(get("/listings/mylisting"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(10))
                 .andExpect(jsonPath("$[0].title").value("Owner Prop"));
+
+        verify(listingApplicationService).getOwnerListingsForCurrentUser(any(ListingFilterDTO.class));
+    }
+
+    @Test
+    @DisplayName("GET /listings/mylisting with filters binds the DTO and uses the filtered owner query")
+    @WithMockUser(authorities = "OWNER")
+    void myListings_WithFilters_BindsFilterDtoAndReturnsOk() throws Exception {
+        Listing listing = createTestListing(11, "Owner Studio", ListingStatus.APPROVED);
+        when(listingApplicationService.getOwnerListingsForCurrentUser(any(ListingFilterDTO.class)))
+                .thenReturn(List.of(listing));
+
+        mockMvc.perform(get("/listings/mylisting")
+                        .param("search", "Studio")
+                        .param("minPrice", "300")
+                        .param("maxPrice", "800")
+                        .param("status", "APPROVED"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(11));
+
+        ArgumentCaptor<ListingFilterDTO> captor = ArgumentCaptor.forClass(ListingFilterDTO.class);
+        verify(listingApplicationService).getOwnerListingsForCurrentUser(captor.capture());
+        assertThat(captor.getValue().getSearch()).isEqualTo("Studio");
+        assertThat(captor.getValue().getMinPrice()).isEqualTo(300);
+        assertThat(captor.getValue().getMaxPrice()).isEqualTo(800);
+        assertThat(captor.getValue().getStatus()).isEqualTo(ListingStatus.APPROVED);
     }
 
     /* Filter & Search (/listings/filter) Endpoint Tests */

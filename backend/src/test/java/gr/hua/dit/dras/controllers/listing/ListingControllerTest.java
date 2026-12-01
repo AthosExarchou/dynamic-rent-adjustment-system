@@ -1,6 +1,7 @@
 package gr.hua.dit.dras.controllers.listing;
 
 /* imports */
+import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.dto.PriceSuggestionDTO;
 import gr.hua.dit.dras.dto.PriceSuggestionRequestDTO;
 import gr.hua.dit.dras.entities.*;
@@ -109,12 +110,13 @@ class ListingControllerTest {
     @Test
     @DisplayName("Should return owner listings when calling myListings")
     void testMyListings() {
-        when(listingApplicationService.getOwnerListingsForCurrentUser()).thenReturn(Collections.emptyList());
+        when(listingApplicationService.getOwnerListingsForCurrentUser(any(ListingFilterDTO.class)))
+                .thenReturn(Collections.emptyList());
 
-        ResponseEntity<?> response = listingController.myListings();
+        ResponseEntity<?> response = listingController.myListings(new ListingFilterDTO());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        verify(listingApplicationService, times(1)).getOwnerListingsForCurrentUser();
+        verify(listingApplicationService, times(1)).getOwnerListingsForCurrentUser(any(ListingFilterDTO.class));
     }
 
     @Test

@@ -2,6 +2,7 @@ package gr.hua.dit.dras.services.application;
 
 /* imports */
 import gr.hua.dit.dras.dto.ListingCreateDTO;
+import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
@@ -83,6 +84,22 @@ class ListingApplicationServiceTest {
         testTenant.setUser(testUser);
         testTenant.setFirstName("Tenant");
         testTenant.setLastName("Name");
+    }
+
+    @Test
+    @DisplayName("Should forward owner listing filter to the domain service")
+    void shouldForwardOwnerListingFilter() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setStatus(ListingStatus.APPROVED);
+        filter.setMinPrice(500);
+        when(ownerService.getOwner(null)).thenReturn(testOwner);
+        when(listingService.filterOwnerListings(testOwner, filter)).thenReturn(List.of(testListing));
+
+        List<Listing> result = listingApplicationService.getOwnerListingsForCurrentUser(filter);
+
+        assertThat(result).containsExactly(testListing);
+        verify(ownerService).getOwner(null);
+        verify(listingService).filterOwnerListings(testOwner, filter);
     }
 
     @Test

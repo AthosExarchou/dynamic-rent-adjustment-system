@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
@@ -138,12 +139,12 @@ public class ListingServiceTest {
         filter.setMaxPrice(500);
 
         List<Listing> expectedListings = List.of(new Listing(), new Listing());
-        when(listingRepository.findAll(anyListingSpecification())).thenReturn(expectedListings);
+        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expectedListings);
 
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEqualTo(expectedListings);
-        verify(listingRepository).findAll(anyListingSpecification());
+        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -152,12 +153,12 @@ public class ListingServiceTest {
         filter.setSearch("Athens Studio");
 
         List<Listing> expectedListings = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification())).thenReturn(expectedListings);
+        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expectedListings);
 
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEqualTo(expectedListings);
-        verify(listingRepository).findAll(anyListingSpecification());
+        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -169,7 +170,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid price range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -181,7 +182,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid date range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -193,7 +194,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid date range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -204,7 +205,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cannot be in the future");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -216,7 +217,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid bedroom range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -228,7 +229,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid bathroom range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -240,7 +241,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid year built range");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -251,7 +252,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Minimum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -262,7 +263,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Minimum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -273,7 +274,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Maximum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -284,7 +285,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Maximum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -295,7 +296,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -306,7 +307,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -317,7 +318,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -328,7 +329,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -339,7 +340,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -350,7 +351,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -361,7 +362,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -372,7 +373,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -383,7 +384,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -395,7 +396,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -406,7 +407,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -418,7 +419,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -429,7 +430,7 @@ public class ListingServiceTest {
         assertThatThrownBy(() -> listingService.filterListings(filter))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Updated Before date cannot be in the future.");
-        verify(listingRepository, never()).findAll(anyListingSpecification());
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -452,12 +453,12 @@ public class ListingServiceTest {
         filter.setExternalOnly(true);
 
         List<Listing> expected = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification())).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
 
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification());
+        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -467,12 +468,12 @@ public class ListingServiceTest {
         filter.setExternalOnly(false);
 
         List<Listing> expected = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification())).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
 
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification());
+        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
     }
 
     @Test
@@ -480,12 +481,21 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
 
         List<Listing> expected = List.of(new Listing(), new Listing());
-        when(listingRepository.findAll(anyListingSpecification())).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
 
         List<Listing> result = listingService.filterListings(filter);
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification());
+        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+    }
+
+    @Test
+    @DisplayName("Owner filter rejects a missing owner before querying")
+    void filterOwnerListings_shouldRejectMissingOwner() {
+        assertThatThrownBy(() -> listingService.filterOwnerListings(null, new ListingFilterDTO()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Owner is required");
+        verifyNoInteractions(listingRepository);
     }
 
     @Test

@@ -97,8 +97,9 @@ public class ListingController {
     /* Owner listings */
     @Secured("OWNER")
     @GetMapping("/mylisting")
-    public ResponseEntity<?> myListings() {
-        List<Map<String, Object>> res = listingApplicationService.getOwnerListingsForCurrentUser().stream().map(this.listingMapper::map).collect(Collectors.toList());
+    public ResponseEntity<?> myListings(@Valid @ModelAttribute ListingFilterDTO filter) {
+        List<Listing> listings = listingApplicationService.getOwnerListingsForCurrentUser(filter);
+        List<Map<String, Object>> res = listings.stream().map(this.listingMapper::map).collect(Collectors.toList());
         return ResponseEntity.ok(res);
     }
 
@@ -214,8 +215,9 @@ public class ListingController {
     /* Approve listings (admin) */
     @Secured("ADMIN")
     @GetMapping("/forapproval")
-    public ResponseEntity<?> listingsForApproval() {
-        List<Map<String, Object>> res = listingService.getPendingListings().stream().map(this.listingMapper::map).collect(Collectors.toList());
+    public ResponseEntity<?> listingsForApproval(@Valid @ModelAttribute ListingFilterDTO filter) {
+        List<Listing> listings = listingService.filterPendingListings(filter);
+        List<Map<String, Object>> res = listings.stream().map(this.listingMapper::map).collect(Collectors.toList());
         return ResponseEntity.ok(res);
     }
 

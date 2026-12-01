@@ -1,6 +1,7 @@
 package gr.hua.dit.dras.dto;
 
 /* imports */
+import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -60,6 +61,11 @@ public class ListingFilterDTO {
     private LocalDate updatedBefore;
 
     private Boolean externalOnly;
+
+    private ListingStatus status;
+
+    @Min(1)
+    private Integer id;
 
     public String getTitle() {
         return title;
@@ -187,5 +193,21 @@ public class ListingFilterDTO {
 
     public void setExternalOnly(Boolean externalOnly) {
         this.externalOnly = externalOnly;
+    }
+
+    public ListingStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ListingStatus status) {
+        this.status = status;
+    }
+
+    public Integer getId() {
+        return id;
+    }
+
+    public void setId(Integer id) {
+        this.id = id;
     }
 }

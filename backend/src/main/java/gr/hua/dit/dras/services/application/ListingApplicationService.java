@@ -2,6 +2,7 @@ package gr.hua.dit.dras.services.application;
 
 /* imports */
 import gr.hua.dit.dras.dto.ListingCreateDTO;
+import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.*;
@@ -95,10 +96,10 @@ public class ListingApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<Listing> getOwnerListingsForCurrentUser() {
+    public List<Listing> getOwnerListingsForCurrentUser(ListingFilterDTO filter) {
         try {
             Owner owner = ownerService.getOwner(null);
-            return listingService.getListingsByOwner(owner);
+            return listingService.filterOwnerListings(owner, filter);
         } catch (IllegalStateException e) {
             return java.util.Collections.emptyList();
         }

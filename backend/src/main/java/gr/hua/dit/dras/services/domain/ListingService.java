@@ -5,6 +5,7 @@ import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.*;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,12 @@ import static gr.hua.dit.dras.model.enums.ListingStatus.APPROVED;
 @Transactional
 public class ListingService {
 
+    /* Newest changes first, then id. */
+    private static final Sort LISTING_ORDER = Sort.by(
+            Sort.Order.desc("updatedAt"),
+            Sort.Order.desc("id")
+    );
+
     private final ListingRepository listingRepository;
     private final OwnerService ownerService;
     private final TenantService tenantService;
@@ -40,7 +47,7 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public List<Listing> getListings() {
-        return listingRepository.findAll();
+        return listingRepository.findAll(LISTING_ORDER);
     }
 
     @Transactional(readOnly = true)
@@ -60,11 +67,6 @@ public class ListingService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Listing with id " + listingId + " not found"
                 ));
-    }
-
-    @Transactional(readOnly = true)
-    public List<Listing> getPendingListings() {
-        return listingRepository.findByStatus(ListingStatus.PENDING);
     }
 
     @Transactional
@@ -134,16 +136,60 @@ public class ListingService {
     }
 
     /**
-     * Builds a dynamic JPA Specification based on the provided filter
-     * and returns all matching listings.
+     * Returns approved listings matching the filter for the public marketplace.
      */
     @Transactional(readOnly = true)
     public List<Listing> filterListings(ListingFilterDTO filter) {
+        Specification<Listing> spec = buildFilterSpecification(filter);
+        spec = spec.and((root, query, cb) ->
+                cb.equal(root.get("status"), APPROVED));
+        return listingRepository.findAll(spec, LISTING_ORDER);
+    }
 
+    /**
+     * Returns listings owned by the given owner. The status comes from the filter so owners
+     * can review approved, pending, rejected, disabled, and rented properties.
+     */
+    @Transactional(readOnly = true)
+    public List<Listing> filterOwnerListings(Owner owner, ListingFilterDTO filter) {
+        if (owner == null) {
+            throw new IllegalArgumentException("Owner is required to filter listings.");
+        }
+
+        Specification<Listing> spec = buildFilterSpecification(filter);
+        spec = spec.and((root, query, cb) -> cb.equal(root.get("owner"), owner));
+        if (filter.getStatus() != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), filter.getStatus()));
+        }
+        return listingRepository.findAll(spec, LISTING_ORDER);
+    }
+
+    /**
+     * Returns pending listings for admin review. The status is fixed here so a query
+     * parameter cannot expose listings in other states.
+     */
+    @Transactional(readOnly = true)
+    public List<Listing> filterPendingListings(ListingFilterDTO filter) {
+        Specification<Listing> spec = buildFilterSpecification(filter);
+        spec = spec.and((root, query, cb) ->
+                cb.equal(root.get("status"), ListingStatus.PENDING));
+        return listingRepository.findAll(spec, LISTING_ORDER);
+    }
+
+    /**
+     * Builds the criteria shared by public listings, owner listings, and pending approvals.
+     */
+    private Specification<Listing> buildFilterSpecification(ListingFilterDTO filter) {
         /* Validates numeric and date ranges before building the query */
         validateRanges(filter);
 
         Specification<Listing> spec = Specification.allOf(); // starts with an empty specification
+
+        /* Exact listing id, used by the admin approval search */
+        if (filter.getId() != null) {
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(root.get("id"), filter.getId()));
+        }
 
         /* Keyword search matching title, subtitle, address, or description */
         if (hasText(filter.getSearch())) {
@@ -272,11 +318,7 @@ public class ListingService {
                     cb.equal(root.get("external"), filter.getExternalOnly()));
         }
 
-        /* Enforce APPROVED status for publicly filtered listings */
-        spec = spec.and((root, query, cb) ->
-                cb.equal(root.get("status"), APPROVED));
-
-        return listingRepository.findAll(spec);
+        return spec;
     }
 
     /**
