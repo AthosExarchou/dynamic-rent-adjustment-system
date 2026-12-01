@@ -14,6 +14,7 @@ export const NAVIGABLE_ROUTES = [
   '/listings/:id',
   '/favourites',
   '/listings/new',
+  '/listings/edit/:listingId',
   '/login',
   '/register',
   '/forgot-password',
@@ -23,10 +24,13 @@ export const NAVIGABLE_ROUTES = [
   '/profile/delete',
   '/owner/new',
   '/tenant/rent/:listingId',
+  '/my-applications',
   '/my-listings',
   '/my-listings/:listingId/apps',
+  '/market-trends',
   '/admin/users',
   '/admin/approvals',
+  '/admin/system',
 ];
 
 /**
