@@ -3,7 +3,7 @@ import { useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import { AlertCircle, Lock, UploadCloud, X, Check, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../auth';
 import apiClient from '../../../shared/api/client';
-import { LISTING_CONSTRAINTS } from '../models/listing';
+import { LISTING_CONSTRAINTS, PROPERTY_TYPE_OPTIONS } from '../models/listing';
 import { OWNER_CONSTRAINTS } from '../../owners/models/owner';
 import PriceSuggestionWidget from './PriceSuggestionWidget';
 import { getImageUrl, getListingImageFallback } from '../../../shared/utils/imageUtils';
@@ -14,15 +14,7 @@ import { NumberInput } from '../../../shared/components/NumberInput';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import styles from './ListingForm.module.css';
 
-const PROPERTY_TYPE_OPTIONS = [
-  { value: 'APARTMENT', label: 'Apartment' },
-  { value: 'HOUSE', label: 'House' },
-  { value: 'STUDIO', label: 'Studio' },
-  { value: 'MAISONETTE', label: 'Maisonette' },
-  { value: 'LOFT', label: 'Loft' },
-  { value: 'VILLA', label: 'Villa' },
-  { value: 'OTHER', label: 'Other' },
-];
+const PROPERTY_TYPE_CHOICES = PROPERTY_TYPE_OPTIONS.filter(({ value }) => value !== '');
 
 const LEASE_TERM_OPTIONS = [
   { value: 'LONG_TERM', label: 'Long Term' },
@@ -492,7 +484,7 @@ export default function ListingForm() {
                 id="propertyType"
                 value={formData.propertyType}
                 onChange={val => setFormData({ ...formData, propertyType: val })}
-                options={PROPERTY_TYPE_OPTIONS}
+                options={PROPERTY_TYPE_CHOICES}
                 className={styles.selectTrigger}
               />
             </div>

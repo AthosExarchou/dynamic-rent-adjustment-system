@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test src/shared/utils/*.test.js",
+    "test": "node --test src/shared/utils/*.test.js src/features/listings/models/*.test.js",
     "preview": "vite preview",
     "seed": "node ../scripts/seed-db.js"
   },
