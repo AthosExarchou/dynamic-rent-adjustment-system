@@ -1,15 +1,25 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { MapPin, Building2, Eye, Pencil, Trash2, Users, Power, PowerOff, AlertCircle, Lock, Camera, Plus } from 'lucide-react';
+import { MapPin, Building2, Eye, Pencil, Trash2, Users, Power, PowerOff, AlertCircle, Lock, Camera, Plus, X } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useAuth } from '../../auth';
 import { useToast } from '../../../shared/components/Toast';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { Pagination } from '../../../shared/components/Pagination';
+import ListingFilterForm from './ListingFilterForm';
+import {
+  buildListingFilterParams,
+  clampListingFilter,
+  countActiveListingFilters,
+  createListingFilterForm,
+  readListingFilterParams,
+  validateListingFilter,
+} from '../models/listing';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
 import styles from './MyListings.module.css';
 
 const PAGE_SIZE = 9;
+const FILTER_FIELDS = ['title', 'status', 'type'];
 
 const truncateTitle = (title, maxLength = 35) => {
   if (!title) return 'this property';
@@ -25,13 +35,37 @@ export default function MyListings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const canCreateListing = !roles.includes('ADMIN');
   const [listings, setListings] = useState([]);
+  const [filter, setFilter] = useState(() => readListingFilterParams(
+    new URLSearchParams(searchParams),
+    { keys: FILTER_FIELDS }
+  ));
+  const [filterError, setFilterError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [listingToDelete, setListingToDelete] = useState(null);
   const [listingToToggle, setListingToToggle] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
 
+  // Filter params drive the request, page changes must not refetch the list
+  const filterParamsString = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('page');
+    params.sort();
+    return params.toString();
+  }, [searchParams]);
+
+  const normalizedFilter = useMemo(
+    () => readListingFilterParams(new URLSearchParams(filterParamsString), { keys: FILTER_FIELDS }),
+    [filterParamsString]
+  );
+  const filterValidationError = useMemo(() => validateListingFilter(normalizedFilter), [normalizedFilter]);
+  const requestParamsString = useMemo(
+    () => buildListingFilterParams(normalizedFilter, FILTER_FIELDS).toString(),
+    [normalizedFilter]
+  );
+
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const activeFiltersCount = countActiveListingFilters(normalizedFilter, FILTER_FIELDS);
 
   // Remember the current page so detail and applications pages can link back here
   const pageFrom = `${location.pathname}${location.search}`;
@@ -49,16 +83,11 @@ export default function MyListings() {
     }
   }, [searchParams, setSearchParams]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchMyListings(controller.signal);
-    return () => controller.abort();
-  }, []);
-
-  const fetchMyListings = async (signal) => {
+  const fetchMyListings = useCallback(async (signal, paramsString = '') => {
     setLoading(true);
     try {
-      const data = await apiClient('/listings/mylisting', signal ? { signal } : {});
+      const endpoint = paramsString ? `/listings/mylisting?${paramsString}` : '/listings/mylisting';
+      const data = await apiClient(endpoint, signal ? { signal } : {});
       setListings(data);
       setError(null);
     } catch (err) {
@@ -69,7 +98,23 @@ export default function MyListings() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFilter(normalizedFilter);
+    setFilterError(filterValidationError);
+
+    if (filterValidationError) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    fetchMyListings(controller.signal, requestParamsString);
+    return () => controller.abort();
+  }, [normalizedFilter, filterValidationError, requestParamsString, fetchMyListings]);
 
   // Adjust current page if listings shrink (e.g. after deletion)
   useEffect(() => {
@@ -79,6 +124,31 @@ export default function MyListings() {
       handlePageChange(maxPage, { replace: true });
     }
   }, [listings.length, currentPage, loading, handlePageChange]);
+
+  const handleFilterChange = (field, value) => {
+    // Keep URL validation errors visible until Apply sends the draft
+    setFilter(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    const activeFilter = clampListingFilter(filter);
+    setFilter(activeFilter);
+
+    const validationError = validateListingFilter(activeFilter);
+    if (validationError) {
+      setFilterError(validationError);
+      return;
+    }
+    setFilterError(null);
+    setSearchParams(buildListingFilterParams(activeFilter, FILTER_FIELDS));
+  };
+
+  const handleFilterReset = () => {
+    setFilter(createListingFilterForm());
+    setFilterError(null);
+    setSearchParams({});
+  };
 
   const paginatedListings = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
@@ -94,7 +164,7 @@ export default function MyListings() {
     try {
       await apiClient(`/listings/delete/${target.id}`, { method: 'POST' });
       toast.success('Listing deleted successfully.');
-      await fetchMyListings();
+      await fetchMyListings(undefined, requestParamsString);
     } catch (err) {
       toast.error(err.message || 'Failed to delete listing.');
     }
@@ -112,7 +182,7 @@ export default function MyListings() {
     try {
       await apiClient(`/listings/${action}/${id}`, { method: 'POST' });
       toast.success(`Listing ${action === 'disable' ? 'disabled' : 'enabled'} successfully.`);
-      await fetchMyListings();
+      await fetchMyListings(undefined, requestParamsString);
     } catch (err) {
       toast.error(err.message || `Failed to ${action} listing.`);
     } finally {
@@ -143,6 +213,20 @@ export default function MyListings() {
       </div>
 
       <hr className={styles.divider} />
+
+      <ListingFilterForm
+        filter={filter}
+        onChange={handleFilterChange}
+        onSubmit={handleFilterSubmit}
+        onReset={handleFilterReset}
+        error={filterError}
+        activeCount={activeFiltersCount}
+        showReset={filterParamsString.length > 0}
+        fields={FILTER_FIELDS}
+        showAdvanced={false}
+        title="Filter My Properties"
+        idPrefix="my-listings-filter"
+      />
 
       <div className={styles.grid}>
         {paginatedListings.map(l => {
@@ -293,11 +377,27 @@ export default function MyListings() {
         </div>
       ) : listings.length === 0 && (
         <div className={styles.emptyState}>
-          <p>You have not listed any properties yet.</p>
-          {canCreateListing && (
-            <Link to="/listings/new" className={`${styles.btn} ${styles.btnSuccess}`}>
-              <Plus size={18} /> Create Listing
-            </Link>
+          {activeFiltersCount > 0 ? (
+            <>
+              <p>No properties match your filters.</p>
+              <button
+                type="button"
+                onClick={handleFilterReset}
+                className={`${styles.btn} ${styles.btnOutlineSecondary}`}
+                style={{ marginTop: '1rem' }}
+              >
+                <X size={18} /> Clear filters
+              </button>
+            </>
+          ) : (
+            <>
+              <p>You have not listed any properties yet.</p>
+              {canCreateListing && (
+                <Link to="/listings/new" className={`${styles.btn} ${styles.btnSuccess}`}>
+                  <Plus size={18} /> Create Listing
+                </Link>
+              )}
+            </>
           )}
         </div>
       )}
