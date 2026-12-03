@@ -1,21 +1,36 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { MapPin, ClipboardCheck, Eye, Camera } from 'lucide-react';
+import { MapPin, ClipboardCheck, Eye, Camera, X } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
 import { Pagination } from '../../../shared/components/Pagination';
-import { LISTING_CONSTRAINTS } from '../../listings/models/listing';
+import ListingFilterForm from '../../listings/components/ListingFilterForm';
+import {
+  LISTING_CONSTRAINTS,
+  buildListingFilterParams,
+  clampListingFilter,
+  countActiveListingFilters,
+  createListingFilterForm,
+  readListingFilterParams,
+  validateListingFilter,
+} from '../../listings/models/listing';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import styles from './AdminDashboard.module.css';
 import modalStyles from './AdminModals.module.css';
 
 const PAGE_SIZE = 9;
+const FILTER_FIELDS = ['title', 'type', 'id'];
 
 export default function PendingApprovals() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
+  const [filter, setFilter] = useState(() => readListingFilterParams(
+    new URLSearchParams(searchParams),
+    { keys: FILTER_FIELDS }
+  ));
+  const [filterError, setFilterError] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionLoading, setActionLoading] = useState(null);
@@ -24,7 +39,26 @@ export default function PendingApprovals() {
   const [rejectionError, setRejectionError] = useState('');
   const toast = useToast();
 
+  // Filter params drive the request; page changes must not refetch the list
+  const filterParamsString = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('page');
+    params.sort();
+    return params.toString();
+  }, [searchParams]);
+
+  const normalizedFilter = useMemo(
+    () => readListingFilterParams(new URLSearchParams(filterParamsString), { keys: FILTER_FIELDS }),
+    [filterParamsString]
+  );
+  const filterValidationError = useMemo(() => validateListingFilter(normalizedFilter), [normalizedFilter]);
+  const requestParamsString = useMemo(
+    () => buildListingFilterParams(normalizedFilter, FILTER_FIELDS).toString(),
+    [normalizedFilter]
+  );
+
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const activeFiltersCount = countActiveListingFilters(normalizedFilter, FILTER_FIELDS);
 
   // Remember the current page so property details can link back here
   const pageFrom = `${location.pathname}${location.search}`;
@@ -42,16 +76,11 @@ export default function PendingApprovals() {
     }
   }, [searchParams, setSearchParams]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchPendingListings(controller.signal);
-    return () => controller.abort();
-  }, []);
-
-  const fetchPendingListings = async (signal) => {
+  const fetchPendingListings = useCallback(async (signal, paramsString = '') => {
     setLoading(true);
     try {
-      const data = await apiClient('/listings/forapproval', signal ? { signal } : {});
+      const endpoint = paramsString ? `/listings/forapproval?${paramsString}` : '/listings/forapproval';
+      const data = await apiClient(endpoint, signal ? { signal } : {});
       setListings(data);
       setError(null);
     } catch (err) {
@@ -62,7 +91,23 @@ export default function PendingApprovals() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFilter(normalizedFilter);
+    setFilterError(filterValidationError);
+
+    if (filterValidationError) {
+      setListings([]);
+      setError(null);
+      setLoading(false);
+      return () => controller.abort();
+    }
+
+    fetchPendingListings(controller.signal, requestParamsString);
+    return () => controller.abort();
+  }, [normalizedFilter, filterValidationError, requestParamsString, fetchPendingListings]);
 
   // If listings shrink (e.g. after approval/rejection) and current page is out of bounds, adjust it
   useEffect(() => {
@@ -74,6 +119,31 @@ export default function PendingApprovals() {
     }
   }, [listings.length, currentPage, loading, handlePageChange]);
 
+  const handleFilterChange = (field, value) => {
+    // Keep URL validation errors visible until Apply sends the draft
+    setFilter(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    const activeFilter = clampListingFilter(filter);
+    setFilter(activeFilter);
+
+    const validationError = validateListingFilter(activeFilter);
+    if (validationError) {
+      setFilterError(validationError);
+      return;
+    }
+    setFilterError(null);
+    setSearchParams(buildListingFilterParams(activeFilter, FILTER_FIELDS));
+  };
+
+  const handleFilterReset = () => {
+    setFilter(createListingFilterForm());
+    setFilterError(null);
+    setSearchParams({});
+  };
+
   const paginatedListings = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
     return listings.slice(start, start + PAGE_SIZE);
@@ -84,7 +154,7 @@ export default function PendingApprovals() {
     try {
       await apiClient(`/listings/approve/${id}`, { method: 'POST' });
       toast.success('Listing approved successfully.');
-      await fetchPendingListings();
+      await fetchPendingListings(undefined, requestParamsString);
     } catch (err) {
       toast.error(err.message || 'Failed to approve listing.');
     } finally {
@@ -135,7 +205,7 @@ export default function PendingApprovals() {
       });
       toast.success('Listing rejected.');
       closeRejectModal();
-      await fetchPendingListings();
+      await fetchPendingListings(undefined, requestParamsString);
     } catch (err) {
       setRejectionError(err.message || 'Failed to reject listing.');
     } finally {
@@ -153,6 +223,20 @@ export default function PendingApprovals() {
       </div>
 
       <hr className={styles.divider} />
+
+      <ListingFilterForm
+        filter={filter}
+        onChange={handleFilterChange}
+        onSubmit={handleFilterSubmit}
+        onReset={handleFilterReset}
+        error={filterError}
+        activeCount={activeFiltersCount}
+        showReset={filterParamsString.length > 0}
+        fields={FILTER_FIELDS}
+        showAdvanced={false}
+        title="Filter Pending Listings"
+        idPrefix="pending-approvals-filter"
+      />
 
       <div className={styles.grid}>
         {paginatedListings.map(l => {
@@ -230,9 +314,25 @@ export default function PendingApprovals() {
           <p className={styles.emptyState}>Loading pending approvals...</p>
         ) : error ? (
           <p className={styles.emptyState} style={{color: 'red'}}>{error}</p>
-        ) : listings.length === 0 && (
-          <p className={styles.emptyState}>No listings pending approval at this moment.</p>
-        )}
+        ) : listings.length === 0 ? (
+          <div className={styles.emptyState}>
+            <p>
+              {activeFiltersCount > 0
+                ? 'No pending listings match your filters.'
+                : 'No listings pending approval at this moment.'}
+            </p>
+            {activeFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={handleFilterReset}
+                className={styles.filterResetBtn}
+                style={{ marginTop: '1rem' }}
+              >
+                <X size={18} /> Clear filters
+              </button>
+            )}
+          </div>
+        ) : null}
       </div>
 
       {!loading && !error && listings.length > 0 && (
