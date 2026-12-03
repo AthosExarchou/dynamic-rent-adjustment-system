@@ -14,9 +14,31 @@ import {
 import apiClient from '../../../shared/api/client';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
 import { Pagination } from '../../../shared/components/Pagination';
+import ListingFilterForm from '../../listings/components/ListingFilterForm';
+import {
+  APPLICATION_FILTER_KEYS,
+  buildTenantApplicationFilterParams,
+  countTenantApplicationFilters,
+  createTenantApplicationFilter,
+  filterTenantApplications,
+  readTenantApplicationFilterParams,
+  validateTenantApplicationFilter,
+} from '../models/tenant';
 import styles from './MyApplications.module.css';
 
 const PAGE_SIZE = 9;
+/* Fields shown in the primary row; the applied date range is added separately. */
+const FILTER_FIELDS = APPLICATION_FILTER_KEYS.filter(
+  key => key !== 'appliedFrom' && key !== 'appliedTo'
+);
+const APPLIED_DATE_RANGE = {
+  fromKey: 'appliedFrom',
+  toKey: 'appliedTo',
+  fromLabel: 'Applied From',
+  toLabel: 'Applied To',
+  fromPlaceholder: 'Earliest application date',
+  toPlaceholder: 'Latest application date',
+};
 
 const formatAppliedDate = (dateString) => {
   if (!dateString) return null;
@@ -98,11 +120,36 @@ export default function MyApplications() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [applications, setApplications] = useState([]);
+  const [filter, setFilter] = useState(() => readTenantApplicationFilterParams(
+    new URLSearchParams(searchParams)
+  ));
+  const [filterError, setFilterError] = useState(null);
   const [rentingListing, setRentingListing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  const filterParamsString = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('page');
+    params.sort();
+    return params.toString();
+  }, [searchParams]);
+
+  const normalizedFilter = useMemo(
+    () => readTenantApplicationFilterParams(new URLSearchParams(filterParamsString)),
+    [filterParamsString]
+  );
+  const activeFiltersCount = countTenantApplicationFilters(normalizedFilter);
+  const filteredApplications = useMemo(
+    () => filterTenantApplications(applications, normalizedFilter),
+    [applications, normalizedFilter]
+  );
+
+  useEffect(() => {
+    setFilter(normalizedFilter);
+  }, [normalizedFilter]);
 
   // Remember the current page so property details can link back here
   const pageFrom = `${location.pathname}${location.search}`;
@@ -119,6 +166,28 @@ export default function MyApplications() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [searchParams, setSearchParams]);
+
+  const handleFilterChange = (field, value) => {
+    setFilter(prev => ({ ...prev, [field]: value }));
+    setFilterError(null);
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    const validationError = validateTenantApplicationFilter(filter);
+    if (validationError) {
+      setFilterError(validationError);
+      return;
+    }
+    setFilterError(null);
+    setSearchParams(buildTenantApplicationFilterParams(filter));
+  };
+
+  const handleFilterReset = () => {
+    setFilter(createTenantApplicationFilter());
+    setFilterError(null);
+    setSearchParams({});
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,19 +214,19 @@ export default function MyApplications() {
     return () => controller.abort();
   }, []);
 
-  // Keep the current page in range when the number of applications changes
+  // Keep the current page in range when the filtered result count changes
   useEffect(() => {
     if (loading) return;
-    const maxPage = Math.max(1, Math.ceil(applications.length / PAGE_SIZE));
+    const maxPage = Math.max(1, Math.ceil(filteredApplications.length / PAGE_SIZE));
     if (currentPage > maxPage) {
       handlePageChange(maxPage, { replace: true });
     }
-  }, [applications.length, currentPage, loading, handlePageChange]);
+  }, [filteredApplications.length, currentPage, loading, handlePageChange]);
 
   const paginatedApplications = useMemo(() => {
     const start = (currentPage - 1) * PAGE_SIZE;
-    return applications.slice(start, start + PAGE_SIZE);
-  }, [applications, currentPage]);
+    return filteredApplications.slice(start, start + PAGE_SIZE);
+  }, [filteredApplications, currentPage]);
 
   const hasAnything = Boolean(rentingListing) || applications.length > 0;
 
@@ -173,6 +242,23 @@ export default function MyApplications() {
       </div>
 
       <hr className={styles.divider} />
+
+      {!loading && !error && applications.length > 0 && (
+        <ListingFilterForm
+          filter={filter}
+          onChange={handleFilterChange}
+          onSubmit={handleFilterSubmit}
+          onReset={handleFilterReset}
+          error={filterError}
+          activeCount={activeFiltersCount}
+          showReset={filterParamsString.length > 0}
+          fields={FILTER_FIELDS}
+          showAdvanced={false}
+          dateRange={APPLIED_DATE_RANGE}
+          title="Filter Applications"
+          idPrefix="my-applications-filter"
+        />
+      )}
 
       {loading ? (
         <div className={styles.emptyState}>
@@ -227,66 +313,81 @@ export default function MyApplications() {
             <section className={styles.section}>
               <h5 className={styles.sectionHeading}>
                 <Clock size={18} /> Pending Applications
-                <span className={styles.countBadge}>{applications.length}</span>
+                <span className={styles.countBadge}>{filteredApplications.length}</span>
               </h5>
 
-              <div className={styles.grid}>
-                {paginatedApplications.map((app) => {
-                  const appliedDate = formatAppliedDate(app.appliedAt);
-                  const listingUnavailable = app.status && app.status !== 'APPROVED';
+              {filteredApplications.length > 0 ? (
+                <>
+                  <div className={styles.grid}>
+                    {paginatedApplications.map((app) => {
+                      const appliedDate = formatAppliedDate(app.appliedAt);
+                      const listingUnavailable = app.status && app.status !== 'APPROVED';
 
-                  return (
-                    <div key={app.applicationId ?? `listing-${app.listingId}`} className={`${styles.card} ${styles.cardHover}`}>
-                      <PropertyThumb listing={app} from={pageFrom} />
-                      <div className={styles.cardContent}>
-                        <div className={styles.statusRow}>
-                          <span className={`${styles.badge} ${styles.badgePending}`}>
-                            <Clock size={14} /> Awaiting owner review
-                          </span>
-                          {listingUnavailable && (
-                            <span className={`${styles.badge} ${styles.badgeUnavailable}`}>
-                              Listing {app.status.toLowerCase()}
-                            </span>
-                          )}
-                        </div>
-
-                        <ListingDetails listing={app} />
-
-                        <div className={styles.applicationMeta}>
-                          {appliedDate && (
-                            <span className={styles.appliedDate}>
-                              <Calendar size={14} /> Applied on {appliedDate}
-                            </span>
-                          )}
-                          {app.notes && (
-                            <div className={styles.notesBox}>
-                              <FileText size={14} className={styles.notesIcon} />
-                              <p>&ldquo;{app.notes}&rdquo;</p>
+                      return (
+                        <div key={app.applicationId ?? `listing-${app.listingId}`} className={`${styles.card} ${styles.cardHover}`}>
+                          <PropertyThumb listing={app} from={pageFrom} />
+                          <div className={styles.cardContent}>
+                            <div className={styles.statusRow}>
+                              <span className={`${styles.badge} ${styles.badgePending}`}>
+                                <Clock size={14} /> Awaiting owner review
+                              </span>
+                              {listingUnavailable && (
+                                <span className={`${styles.badge} ${styles.badgeUnavailable}`}>
+                                  Listing {app.status.toLowerCase()}
+                                </span>
+                              )}
                             </div>
-                          )}
-                        </div>
 
-                        <div className={styles.cardFooter}>
-                          <Link
-                            to={`/listings/${app.listingId}`}
-                            state={{ from: pageFrom }}
-                            className={`${styles.btn} ${styles.btnOutlineSecondary}`}
-                          >
-                            View Property
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                            <ListingDetails listing={app} />
 
-              <Pagination
-                currentPage={currentPage}
-                totalItems={applications.length}
-                pageSize={PAGE_SIZE}
-                onPageChange={handlePageChange}
-              />
+                            <div className={styles.applicationMeta}>
+                              {appliedDate && (
+                                <span className={styles.appliedDate}>
+                                  <Calendar size={14} /> Applied on {appliedDate}
+                                </span>
+                              )}
+                              {app.notes && (
+                                <div className={styles.notesBox}>
+                                  <FileText size={14} className={styles.notesIcon} />
+                                  <p>&ldquo;{app.notes}&rdquo;</p>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className={styles.cardFooter}>
+                              <Link
+                                to={`/listings/${app.listingId}`}
+                                state={{ from: pageFrom }}
+                                className={`${styles.btn} ${styles.btnOutlineSecondary}`}
+                              >
+                                View Property
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <Pagination
+                    currentPage={currentPage}
+                    totalItems={filteredApplications.length}
+                    pageSize={PAGE_SIZE}
+                    onPageChange={handlePageChange}
+                  />
+                </>
+              ) : (
+                <div className={styles.emptyState}>
+                  <p>No applications match your filters.</p>
+                  <button
+                    type="button"
+                    onClick={handleFilterReset}
+                    className={`${styles.btn} ${styles.btnOutlineSecondary}`}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              )}
             </section>
           )}
         </>

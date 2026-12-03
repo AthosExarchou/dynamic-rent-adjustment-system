@@ -103,7 +103,7 @@ function normalizeFilterEnums(filter) {
   return filter;
 }
 
-function normalizeFilterDate(value) {
+export function normalizeFilterDate(value) {
   const dateStr = String(value ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
 
@@ -141,7 +141,10 @@ function clampFilterText(field, value) {
  * Reads listing filter values from URL search params, clamping numbers and text, and
  * dropping values that cannot be represented by the form.
  */
-export function readListingFilterParams(searchParams, { keys = PUBLIC_FILTER_KEYS } = {}) {
+export function readListingFilterParams(
+  searchParams,
+  { keys = PUBLIC_FILTER_KEYS, dateKeys = ['updatedAfter', 'updatedBefore'] } = {}
+) {
   const filter = createListingFilterForm();
   keys.forEach((key) => {
     const value = key === 'title'
@@ -150,9 +153,10 @@ export function readListingFilterParams(searchParams, { keys = PUBLIC_FILTER_KEY
     filter[key] = clampFilterText(key, String(value).trim());
   });
 
-  filter.updatedAfter = normalizeFilterDate(filter.updatedAfter);
-  filter.updatedBefore = normalizeFilterDate(filter.updatedBefore);
-  return clampListingFilter(normalizeFilterEnums(filter));
+  dateKeys.forEach((key) => {
+    if (key in filter) filter[key] = normalizeFilterDate(filter[key]);
+  });
+  return clampListingFilter(normalizeFilterEnums(filter), Object.keys(filter));
 }
 
 /** Builds request params from non-empty filter values, using `search` for the keyword. */
@@ -227,8 +231,8 @@ export function clampFilterValue(field, value) {
 }
 
 /** Clamps numeric fields before submitting or reading a filter from the URL. */
-export function clampListingFilter(filter) {
-  return LISTING_FILTER_KEYS.reduce((next, key) => {
+export function clampListingFilter(filter, keys = LISTING_FILTER_KEYS) {
+  return keys.reduce((next, key) => {
     next[key] = clampFilterValue(key, filter[key]);
     return next;
   }, {});

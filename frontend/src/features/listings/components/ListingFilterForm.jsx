@@ -35,9 +35,11 @@ import {
 import styles from './ListingFilterForm.module.css';
 
 /**
- * Listing filter form shared by the browse, owner, and admin approval pages.
- * State and URL handling stay in the page; this component only renders and edits the form.
- * `fields` picks the primary row, and `showAdvanced` toggles the advanced panel.
+ * Listing filter form shared by the browse, owner, admin approval, and tenant
+ * application pages. State and URL handling stay in the page; this component
+ * only renders and edits the form. `fields` picks the primary row,
+ * `showAdvanced` toggles the advanced panel, and `dateRange` adds a primary
+ * from/to date pair for filters outside the listing model.
  */
 export default function ListingFilterForm({
   filter,
@@ -49,6 +51,7 @@ export default function ListingFilterForm({
   showReset = false,
   fields = ['title', 'type', 'minPrice', 'maxPrice'],
   showAdvanced = true,
+  dateRange = null,
   title = 'Filter Listings',
   idPrefix = 'listing-filter',
 }) {
@@ -155,6 +158,44 @@ export default function ListingFilterForm({
             />
           </div>
         );
+      case 'minBedrooms':
+        return (
+          <div key={field} className={styles.formGroup}>
+            <label htmlFor={`${idPrefix}-minBedrooms`} className={styles.label}>
+              <Bed size={16} /> Min Bedrooms
+            </label>
+            <NumberInput
+              id={`${idPrefix}-minBedrooms`}
+              name="minBedrooms"
+              min={LISTING_CONSTRAINTS.BEDROOMS_MIN}
+              max={LISTING_CONSTRAINTS.BEDROOMS_MAX}
+              value={filter.minBedrooms}
+              onChange={updateNumber('minBedrooms')}
+              onBlur={clampNumber('minBedrooms')}
+              className={styles.input}
+              placeholder="e.g. 1"
+            />
+          </div>
+        );
+      case 'maxBedrooms':
+        return (
+          <div key={field} className={styles.formGroup}>
+            <label htmlFor={`${idPrefix}-maxBedrooms`} className={styles.label}>
+              <Bed size={16} /> Max Bedrooms
+            </label>
+            <NumberInput
+              id={`${idPrefix}-maxBedrooms`}
+              name="maxBedrooms"
+              min={LISTING_CONSTRAINTS.BEDROOMS_MIN}
+              max={LISTING_CONSTRAINTS.BEDROOMS_MAX}
+              value={filter.maxBedrooms}
+              onChange={updateNumber('maxBedrooms')}
+              onBlur={clampNumber('maxBedrooms')}
+              className={styles.input}
+              placeholder="e.g. 4"
+            />
+          </div>
+        );
       case 'id':
         return (
           <div key={field} className={styles.formGroup}>
@@ -178,6 +219,59 @@ export default function ListingFilterForm({
     }
   };
 
+  const renderDateRange = () => {
+    if (!dateRange) return null;
+
+    const {
+      fromKey,
+      toKey,
+      fromLabel = 'From',
+      toLabel = 'To',
+      fromPlaceholder = 'Select start date',
+      toPlaceholder = 'Select end date',
+    } = dateRange;
+    const fromValue = filter[fromKey] ?? '';
+    const toValue = filter[toKey] ?? '';
+
+    return (
+      <>
+        <div className={styles.formGroup}>
+          <label htmlFor={`${idPrefix}-${fromKey}`} className={styles.label}>
+            <Calendar size={16} /> {fromLabel}
+          </label>
+          <DatePicker
+            id={`${idPrefix}-${fromKey}`}
+            value={fromValue}
+            onChange={(value) => {
+              onChange(fromKey, value);
+              if (value && toValue && value > toValue) onChange(toKey, '');
+            }}
+            placeholder={fromPlaceholder}
+            max={toValue && toValue < todayStr ? toValue : todayStr}
+          />
+        </div>
+
+        <div className={styles.formGroup}>
+          <label htmlFor={`${idPrefix}-${toKey}`} className={styles.label}>
+            <Calendar size={16} /> {toLabel}
+          </label>
+          <DatePicker
+            id={`${idPrefix}-${toKey}`}
+            value={toValue}
+            onChange={(value) => {
+              onChange(toKey, value);
+              if (value && fromValue && value < fromValue) onChange(fromKey, '');
+            }}
+            placeholder={toPlaceholder}
+            min={fromValue || undefined}
+            max={todayStr}
+            align="right"
+          />
+        </div>
+      </>
+    );
+  };
+
   return (
     <div className={styles.filterCard}>
       <div className={styles.filterHeader}>
@@ -190,6 +284,7 @@ export default function ListingFilterForm({
       <div className={styles.filterBody}>
         <form onSubmit={onSubmit} className={styles.filterForm}>
           {fields.map(renderField)}
+          {renderDateRange()}
 
           {showAdvanced && (
             <div className={styles.advancedToggleWrapper}>
@@ -239,39 +334,8 @@ export default function ListingFilterForm({
                 />
               </div>
 
-              <div className={styles.formGroup}>
-                <label htmlFor={`${idPrefix}-minBedrooms`} className={styles.label}>
-                  <Bed size={16} /> Min Bedrooms
-                </label>
-                <NumberInput
-                  id={`${idPrefix}-minBedrooms`}
-                  name="minBedrooms"
-                  min={LISTING_CONSTRAINTS.BEDROOMS_MIN}
-                  max={LISTING_CONSTRAINTS.BEDROOMS_MAX}
-                  value={filter.minBedrooms}
-                  onChange={updateNumber('minBedrooms')}
-                  onBlur={clampNumber('minBedrooms')}
-                  className={styles.input}
-                  placeholder="e.g. 1"
-                />
-              </div>
-
-              <div className={styles.formGroup}>
-                <label htmlFor={`${idPrefix}-maxBedrooms`} className={styles.label}>
-                  <Bed size={16} /> Max Bedrooms
-                </label>
-                <NumberInput
-                  id={`${idPrefix}-maxBedrooms`}
-                  name="maxBedrooms"
-                  min={LISTING_CONSTRAINTS.BEDROOMS_MIN}
-                  max={LISTING_CONSTRAINTS.BEDROOMS_MAX}
-                  value={filter.maxBedrooms}
-                  onChange={updateNumber('maxBedrooms')}
-                  onBlur={clampNumber('maxBedrooms')}
-                  className={styles.input}
-                  placeholder="e.g. 4"
-                />
-              </div>
+              {renderField('minBedrooms')}
+              {renderField('maxBedrooms')}
 
               <div className={styles.formGroup}>
                 <label htmlFor={`${idPrefix}-minBathrooms`} className={styles.label}>
