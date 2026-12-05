@@ -37,6 +37,21 @@ import PriceDropIndicator, { computeAvgPricePerM2 } from './PriceDropIndicator';
 
 const MOCK_SHOWCASE_IDS = [101, 102, 103, 201, 202, 203];
 
+const formatTimestamp = (value) => {
+  if (!value)
+    return 'N/A';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime()))
+    return 'N/A';
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
 export default function ListingDetail() {
   const { id } = useParams();
   const location = useLocation();
@@ -191,7 +206,7 @@ export default function ListingDetail() {
   );
 
   const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
-  const canEdit = (user && listing?.owner?.userId === user.id) || roles.includes('ADMIN');
+  const canEdit = (user?.id != null && listing?.owner?.userId === user.id) || roles.includes('ADMIN');
   const currentImageSrc = hasImages
     ? (getImageUrl(rawImages[activeImageIndex]) || DEFAULT_LISTING_IMAGE)
     : DEFAULT_LISTING_IMAGE;
@@ -391,6 +406,20 @@ export default function ListingDetail() {
                 </div>
                 <div className={styles.specValue}>{listing.rentalDuration}</div>
               </div>
+
+              {canEdit && (
+                <>
+                  <div className={styles.specItem}>
+                    <div className={styles.specLabel}><Calendar size={16} /> Created</div>
+                    <div className={styles.specValue}>{formatTimestamp(listing.createdAt)}</div>
+                  </div>
+
+                  <div className={styles.specItem}>
+                    <div className={styles.specLabel}><Clock size={16} /> Last Updated</div>
+                    <div className={styles.specValue}>{formatTimestamp(listing.updatedAt)}</div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
