@@ -19,6 +19,10 @@ public class Tenant {
     @Column(name = "id")
     private Integer id;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version;
+
     @Column
     @NotBlank
     @Size(max = 20)
@@ -74,6 +78,10 @@ public class Tenant {
 
     public Integer getId() {
         return id;
+    }
+
+    public Integer getVersion() {
+        return version;
     }
 
     public String getFirstName() {

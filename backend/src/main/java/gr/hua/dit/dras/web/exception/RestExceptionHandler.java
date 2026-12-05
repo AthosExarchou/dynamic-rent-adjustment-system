@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.core.annotation.Order;
@@ -117,6 +118,21 @@ public class RestExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "Database constraint violation. The operation could not be completed because related records exist."));
+    }
+
+    /**
+     * Handles concurrent updates.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> handleOptimisticLockingFailure(
+            OptimisticLockingFailureException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Optimistic locking failure at URI: {}", request.getRequestURI(), ex);
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of("error",
+                        "The record was modified by another user. Reload the page and try again."));
     }
 
     /**

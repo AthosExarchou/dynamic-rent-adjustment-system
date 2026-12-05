@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Optional;
 import java.util.HashSet;
@@ -374,6 +375,49 @@ class ListingApplicationServiceTest {
         verify(listingService).validateListingModificationRights(testListing, testUser);
         verify(listingService).updateListing(testListing);
         verify(emailService).sendEmailNotification("admin@test.com", "admin", testListing, "listingResubmittedAdmin");
+    }
+
+    @Test
+    @DisplayName("Should reject an edit built from a stale listing version")
+    void shouldRejectStaleEdit() {
+        ReflectionTestUtils.setField(testListing, "version", 3);
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setVersion(2);
+        dto.setTitle("Stale Title");
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+
+        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+
+        verify(listingService, never()).updateListing(any());
+    }
+
+    @Test
+    @DisplayName("Should accept an edit when the submitted version matches")
+    void shouldAcceptMatchingVersion() {
+        ReflectionTestUtils.setField(testListing, "version", 3);
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setVersion(3);
+        dto.setTitle("Fresh Title");
+        dto.setDescription("Fresh description");
+        dto.setPrice(650);
+        dto.setAddress("Athens 123");
+        dto.setSizeM2(50);
+        dto.setPropertyType(PropertyType.APARTMENT);
+        dto.setRentalDuration(RentalDuration.LONG_TERM);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        when(listingService.updateListing(testListing)).thenReturn(testListing);
+
+        Listing updated = listingApplicationService.editListing(100, dto);
+
+        assertThat(updated.getTitle()).isEqualTo("Fresh Title");
+        verify(listingService).updateListing(testListing);
     }
 
     @Test

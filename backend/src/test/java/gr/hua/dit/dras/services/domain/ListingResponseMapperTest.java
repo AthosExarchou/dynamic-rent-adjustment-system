@@ -37,4 +37,16 @@ class ListingResponseMapperTest {
 
         assertThat(result.get("external")).isEqualTo(false);
     }
+
+    @Test
+    void map_includesVersionForStaleEditChecks() {
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 3);
+        ReflectionTestUtils.setField(listing, "version", 7);
+        listing.setStatus(ListingStatus.APPROVED);
+
+        Map<String, Object> result = mapper.map(listing);
+
+        assertThat(result.get("version")).isEqualTo(7);
+    }
 }

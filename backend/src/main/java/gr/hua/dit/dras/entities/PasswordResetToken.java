@@ -13,6 +13,10 @@ public class PasswordResetToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version;
+
     @Column(nullable = false, length = 6)
     private String token;
 
@@ -42,6 +46,10 @@ public class PasswordResetToken {
 
     public Long getId() {
         return id;
+    }
+
+    public Integer getVersion() {
+        return version;
     }
 
     public void setId(Long id) {

@@ -65,6 +65,10 @@ public class ListingCreateDTO {
 
     private List<MultipartFile> imageFiles;
 
+    /* Optional. The version the client loaded before editing; used to reject
+       stale form submissions. Null means the client does not participate. */
+    private Integer version;
+
     public String getTitle() {
         return title;
     }
@@ -147,6 +151,13 @@ public class ListingCreateDTO {
     }
     public void setImageFiles(List<MultipartFile> imageFiles) {
         this.imageFiles = imageFiles;
+    }
+
+    public Integer getVersion() {
+        return version;
+    }
+    public void setVersion(Integer version) {
+        this.version = version;
     }
 
     public Integer getFloor() {

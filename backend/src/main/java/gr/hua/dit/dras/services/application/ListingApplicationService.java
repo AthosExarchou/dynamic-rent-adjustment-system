@@ -12,6 +12,7 @@ import gr.hua.dit.dras.services.domain.OwnerService;
 import gr.hua.dit.dras.services.domain.TenantService;
 import gr.hua.dit.dras.services.domain.UserService;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -181,6 +182,13 @@ public class ListingApplicationService {
         Listing listing = requireListing(listingId);
 
         validateModificationRights(listing, user);
+
+        /* Reject a form that was loaded before another user changed the listing. */
+        int currentVersion = listing.getVersion() != null ? listing.getVersion() : 0;
+        if (dto.getVersion() != null && dto.getVersion() != currentVersion) {
+            throw new OptimisticLockingFailureException(
+                    "This listing was modified by another user. Reload the page and try again.");
+        }
 
         boolean wasRejected = listing.getStatus() == ListingStatus.REJECTED;
         boolean wasApproved = listing.getStatus() == ListingStatus.APPROVED;

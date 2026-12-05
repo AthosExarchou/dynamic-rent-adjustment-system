@@ -21,6 +21,7 @@ public class ListingResponseMapper {
     public Map<String, Object> map(Listing l) {
         Map<String, Object> map = new HashMap<>();
         map.put("id", l.getId());
+        map.put("version", l.getVersion());
         map.put("title", l.getTitle());
         map.put("subtitle", l.getSubtitle() != null ? l.getSubtitle() : "");
         map.put("description", l.getDescription());

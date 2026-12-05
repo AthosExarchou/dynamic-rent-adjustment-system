@@ -32,7 +32,7 @@ public class Owner {
     @Pattern(regexp = "^\\+?[0-9. ()-]{7,25}$", message = "Invalid phone number format")
     private String phoneNumber; // accepts phone numbers worldwide
 
-    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Column(nullable = false)
     private boolean systemOwner = false;
 
     /* Owner-Listing relationship */

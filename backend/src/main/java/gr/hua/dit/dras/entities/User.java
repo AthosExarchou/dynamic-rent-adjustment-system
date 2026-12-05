@@ -27,6 +27,10 @@ public class User {
     @Column(name = "id")
     private Integer id;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version;
+
     @Column(unique = true, nullable = false)
     @NotBlank
     @Size(max = 20)
@@ -101,6 +105,10 @@ public class User {
 
     public Integer getId() {
         return id;
+    }
+
+    public Integer getVersion() {
+        return version;
     }
 
     public void setId(Integer id) {

@@ -28,6 +28,7 @@ public class Listing {
     private Integer id;
 
     @Version
+    @Column(nullable = false)
     private Integer version;
 
     @Column(name = "date_scraped")

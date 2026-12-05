@@ -51,6 +51,7 @@ export default function ListingForm() {
   const [isRented, setIsRented] = useState(false);
   const [currentListingStatus, setCurrentListingStatus] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [listingVersion, setListingVersion] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
   const isOwner = roles.includes('OWNER');
@@ -89,6 +90,7 @@ export default function ListingForm() {
 
           setCurrentListingStatus(data.status);
           setRejectionReason(data.rejectionReason || '');
+          setListingVersion(data.version ?? null);
           setFormData({
             title: data.title || '',
             subtitle: data.subtitle || '',
@@ -247,6 +249,12 @@ export default function ListingForm() {
     formDataPayload.append('yearBuilt', formData.yearBuilt != null ? formData.yearBuilt : '');
     formDataPayload.append('bedrooms', formData.bedrooms != null ? formData.bedrooms : '');
     formDataPayload.append('bathrooms', formData.bathrooms != null ? formData.bathrooms : '');
+
+    // Send the version the form was loaded with so the server can reject
+    // a save that would overwrite another user's edit.
+    if (isEditMode && listingVersion != null) {
+      formDataPayload.append('version', String(listingVersion));
+    }
 
     if (!isOwner && !isEditMode) {
       formDataPayload.append('firstName', formData.firstName || '');

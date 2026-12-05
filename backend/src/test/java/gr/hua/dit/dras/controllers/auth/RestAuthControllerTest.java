@@ -94,7 +94,7 @@ class RestAuthControllerTest {
                 .andExpect(jsonPath("$.username").value("john_doe"))
                 .andExpect(jsonPath("$.email").value("john@example.com"));
 
-        verify(userRepository).save(user);
+        verify(userRepository).updateLastLogin(eq(10), any(LocalDateTime.class));
     }
 
     @Test

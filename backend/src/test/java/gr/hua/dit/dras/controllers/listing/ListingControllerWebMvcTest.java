@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -591,6 +592,29 @@ class ListingControllerWebMvcTest {
                 .andExpect(jsonPath("$.title").value("Admin Edited Apartment"));
 
         verify(listingApplicationService).editListing(eq(10), any(ListingCreateDTO.class));
+    }
+
+    @Test
+    @DisplayName("POST /listings/edit/{id} with a stale version returns 409 Conflict")
+    @WithMockUser(authorities = "OWNER")
+    void editListing_StaleVersion_ReturnsConflict() throws Exception {
+        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class)))
+                .thenThrow(new OptimisticLockingFailureException("Listing changed"));
+
+        mockMvc.perform(post("/listings/edit/10")
+                        .with(csrf())
+                        .param("title", "Updated Apartment")
+                        .param("description", "A renovated modern flat")
+                        .param("price", "700")
+                        .param("pricePerM2", "14")
+                        .param("address", "Patision 100")
+                        .param("propertyType", "APARTMENT")
+                        .param("rentalDuration", "LONG_TERM")
+                        .param("sizeM2", "50")
+                        .param("version", "1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value(
+                        "The record was modified by another user. Reload the page and try again."));
     }
 
     @Test

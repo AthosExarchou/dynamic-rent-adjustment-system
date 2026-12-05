@@ -29,10 +29,8 @@ public class LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHandler {
                                         Authentication authentication) throws IOException, ServletException {
 
         String email = authentication.getName();
-        userRepository.findByEmail(email).ifPresent(user -> {
-            user.setLastLogin(LocalDateTime.now());
-            userRepository.save(user);
-        });
+        userRepository.findByEmail(email).ifPresent(user ->
+                userRepository.updateLastLogin(user.getId(), LocalDateTime.now()));
 
         super.onAuthenticationSuccess(request, response, authentication);
     }

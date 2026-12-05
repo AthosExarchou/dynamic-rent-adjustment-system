@@ -69,8 +69,9 @@ public class RestAuthController {
             // Update lastLogin
             User user = userRepository.findByEmail(email).orElse(null);
             if (user != null) {
-                user.setLastLogin(LocalDateTime.now());
-                userRepository.save(user);
+                LocalDateTime lastLogin = LocalDateTime.now();
+                userRepository.updateLastLogin(user.getId(), lastLogin);
+                user.setLastLogin(lastLogin);
                 return ResponseEntity.ok(new UserDTO(user));
             }
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
