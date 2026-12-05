@@ -292,6 +292,27 @@
   color: #065f46;
 }
 
+.btnExternal {
+  background-color: #eff6ff;
+  color: #1e40af;
+  border-color: #bfdbfe;
+  cursor: default;
+}
+.btnExternal:hover {
+  transform: none;
+  box-shadow: none;
+  color: #1e40af;
+}
+
+[data-theme='dark'] .btnExternal {
+  background-color: rgba(30, 64, 175, 0.2);
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.3);
+}
+[data-theme='dark'] .btnExternal:hover {
+  color: #93c5fd;
+}
+
 /* Pulse animation */
 @media (min-width: 768px) {
   .pulseBtn {

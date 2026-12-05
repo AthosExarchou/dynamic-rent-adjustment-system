@@ -168,6 +168,30 @@ public class TenantControllerTest {
     }
 
     @Test
+    void rentListing_ExternalListingRejected_DoesNotCreateTenantOrSubmitApplication() {
+        when(userService.getCurrentUserId()).thenReturn(currentUser.getId());
+        when(userService.getUser(currentUser.getId())).thenReturn(currentUser);
+        when(listingService.getListing(listing.getId())).thenReturn(listing);
+        doThrow(new IllegalStateException("This listing is imported from an external source and cannot be rented through the platform."))
+                .when(tenantService).validateRentalApplicationRights(currentUser, listing);
+
+        Map<String, String> payload = new HashMap<>();
+        payload.put("firstName", "John");
+        payload.put("lastName", "Doe");
+        payload.put("phoneNumber", "1234567890");
+
+        IllegalStateException ex = assertThrows(
+                IllegalStateException.class,
+                () -> tenantController.rentListing(listing.getId(), payload)
+        );
+
+        assertTrue(ex.getMessage().contains("imported from an external source"));
+        verify(tenantService, never()).createTenantForCurrentUser(anyString(), anyString(), anyString());
+        verify(tenantService, never()).submitApplication(anyInt());
+        verify(tenantService, never()).submitApplication(anyInt(), anyString());
+    }
+
+    @Test
     void createTenant_Success() {
         TenantCreateRequest request = new TenantCreateRequest();
         request.setUserId(2);

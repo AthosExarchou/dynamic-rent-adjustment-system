@@ -12,7 +12,8 @@ import {
   Search,
   Plus,
   Check,
-  Camera
+  Camera,
+  Globe
 } from 'lucide-react';
 import { useAuth } from '../../auth';
 import { FavouriteButton } from '../../favourites';
@@ -305,7 +306,14 @@ export default function ListingList() {
                     <Search size={16} /> View Details
                   </Link>
                   {isUserOnly && (
-                    rentingListingId === Number(l.id) ? (
+                    l.external === true ? (
+                      <span
+                        className={`${styles.btn} ${styles.btnExternal} ${styles.actionBtn}`}
+                        title="Imported from an external source. Applications are not accepted through DRAS."
+                      >
+                        <Globe size={16} /> External listing
+                      </span>
+                    ) : rentingListingId === Number(l.id) ? (
                       <span className={`${styles.btn} ${styles.btnApplied} ${styles.actionBtn}`} style={{ backgroundColor: '#198754', borderColor: '#198754' }} title="You are currently renting this property">
                         <Check size={16} /> Renting
                       </span>

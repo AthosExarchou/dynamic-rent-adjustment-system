@@ -446,4 +446,23 @@ class ListingApplicationServiceTest {
 
         verifyNoInteractions(listingService, ownerService);
     }
+
+    @Test
+    @DisplayName("Should throw IllegalStateException when approving application for external listing")
+    void shouldThrowWhenApprovingApplicationForExternalListing() {
+        testListing.setStatus(ListingStatus.APPROVED);
+        testListing.setExternal(true);
+        testListing.addApplicant(testTenant);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        when(tenantService.getTenant(5)).thenReturn(testTenant);
+
+        assertThatThrownBy(() -> listingApplicationService.approveTenantApplication(100, 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("This listing is imported from an external source and cannot be rented through the platform.");
+
+        assertThat(testListing.getTenant()).isNull();
+        verifyNoInteractions(emailService, listingApplicationRepository, roleRepository);
+    }
 }

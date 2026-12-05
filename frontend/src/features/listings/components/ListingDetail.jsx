@@ -22,7 +22,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Maximize2,
-  X
+  X,
+  Globe
 } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useAuth } from '../../auth';
@@ -454,7 +455,12 @@ export default function ListingDetail() {
                 )
               )
             ) : isUserOnly && (
-              rentingListingId === Number(listing.id) ? (
+              listing.external ? (
+                <div className={styles.rentedNoticeBanner}>
+                  <Globe size={18} className={styles.rentedNoticeIcon} />
+                  <span>Imported from an external source. Applications are not accepted through DRAS.</span>
+                </div>
+              ) : rentingListingId === Number(listing.id) ? (
                 <div className={styles.appliedBadge} style={{ backgroundColor: '#198754', borderColor: '#198754' }}>
                   <CheckCircle2 size={18} /> Currently Renting
                 </div>

@@ -423,6 +423,12 @@ public class ListingApplicationService {
 
         validateModificationRights(listing, user); // validates permissions
 
+        if (listing.isExternal()) {
+            throw new IllegalStateException(
+                    "This listing is imported from an external source and cannot be rented through the platform."
+            );
+        }
+
         if (!listingApplicationRepository.existsByListingIdAndTenantId(listingId, tenantId)
                 && !listing.getApplicants().contains(tenant)) {
             throw new IllegalStateException("This tenant did not apply for this listing.");

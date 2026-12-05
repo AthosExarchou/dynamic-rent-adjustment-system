@@ -27,6 +27,9 @@ import static gr.hua.dit.dras.model.enums.ListingStatus.APPROVED;
 @Transactional
 public class TenantService {
 
+    private static final String EXTERNAL_LISTING_RENTAL_ERROR =
+            "This listing is imported from an external source and cannot be rented through the platform.";
+
     private final TenantRepository tenantRepository;
     private final ListingRepository listingRepository;
     private final ListingApplicationRepository listingApplicationRepository;
@@ -171,6 +174,10 @@ public class TenantService {
                         )
                 );
 
+        if (listing.isExternal()) {
+            throw new IllegalStateException(EXTERNAL_LISTING_RENTAL_ERROR);
+        }
+
         if (listingApplicationRepository.existsByListingIdAndTenantId(listingId, tenant.getId()) || listing.getApplicants().contains(tenant)) {
             return true; // already applied
         }
@@ -244,6 +251,9 @@ public class TenantService {
 
         if (userService.currentUserHasRole("ADMIN"))
             throw new AccessDeniedException("Admins cannot rent listings");
+
+        if (listing.isExternal())
+            throw new IllegalStateException(EXTERNAL_LISTING_RENTAL_ERROR);
 
         if (listing.isRented())
             throw new IllegalStateException("Listing already rented");

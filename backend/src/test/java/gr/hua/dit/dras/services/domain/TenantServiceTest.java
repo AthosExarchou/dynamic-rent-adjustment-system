@@ -272,6 +272,44 @@ public class TenantServiceTest {
     }
 
     @Test
+    void validateRentalApplicationRights_shouldThrowWhenListingIsExternal() {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1);
+        Listing listing = new Listing();
+        listing.setStatus(APPROVED);
+        listing.setExternal(true);
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+
+        assertThatThrownBy(() -> tenantService.validateRentalApplicationRights(user, listing))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("This listing is imported from an external source and cannot be rented through the platform.");
+        verifyNoInteractions(tenantRepository, listingRepository, listingApplicationRepository);
+    }
+
+    @Test
+    void submitApplication_shouldThrowWhenListingIsExternal() {
+        Tenant tenant = new Tenant();
+        ReflectionTestUtils.setField(tenant, "id", 1);
+
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 10);
+        listing.setStatus(APPROVED);
+        listing.setExternal(true);
+        listing.setApplicants(Set.of(tenant));
+
+        when(userService.getCurrentUserId()).thenReturn(5);
+        when(tenantRepository.findByUserId(5)).thenReturn(Optional.of(tenant));
+        when(listingRepository.findById(10)).thenReturn(Optional.of(listing));
+
+        assertThatThrownBy(() -> tenantService.submitApplication(10))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("This listing is imported from an external source and cannot be rented through the platform.");
+        verify(tenantRepository, never()).save(any());
+        verify(listingRepository, never()).save(any());
+        verify(listingApplicationRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("Should throw IllegalStateException when creating duplicate tenant profile")
     void shouldThrowWhenCreatingDuplicateTenantProfile() {
         User user = new User();

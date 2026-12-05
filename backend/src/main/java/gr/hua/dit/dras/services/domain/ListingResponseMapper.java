@@ -37,6 +37,7 @@ public class ListingResponseMapper {
         map.put("images", imagePolicy.forListing(l));
         map.put("status", l.getStatus().name());
         map.put("rented", l.isRented());
+        map.put("external", l.isExternal());
         map.put("rejectionReason", l.getRejectionReason());
         if (l.getOwner() != null) {
             Map<String, Object> ownerMap = new HashMap<>();

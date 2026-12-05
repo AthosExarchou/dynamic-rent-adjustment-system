@@ -441,7 +441,7 @@ export default function FavouritesPage() {
                     <Search size={16} /> View Details
                   </Link>
 
-                  {isUserOnly && !listing.rented && listing.status !== 'RENTED' && (
+                  {isUserOnly && !listing.rented && listing.status !== 'RENTED' && !listing.external && (
                     <Link
                       to={`/tenant/rent/${listing.id}`}
                       state={{ from: pageFrom }}

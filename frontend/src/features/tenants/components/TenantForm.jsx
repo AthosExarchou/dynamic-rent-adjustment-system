@@ -26,6 +26,7 @@ export default function TenantForm() {
   const [loading, setLoading] = useState(false);
   const [alreadyApplied, setAlreadyApplied] = useState(false);
   const [rentingListingId, setRentingListingId] = useState(null);
+  const [listingExternal, setListingExternal] = useState(null);
 
   const handleBackToDetails = (e) => {
     e.preventDefault();
@@ -37,6 +38,27 @@ export default function TenantForm() {
   };
 
   const isTenant = roles.includes('TENANT');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setListingExternal(null);
+
+    if (!listingId) {
+      setListingExternal(false);
+      return () => controller.abort();
+    }
+
+    apiClient(`/listings/${listingId}`, { signal: controller.signal })
+      .then(data => {
+        setListingExternal(Boolean(data?.external));
+      })
+      .catch(err => {
+        if (err.name === 'AbortError') return;
+        setListingExternal(false);
+      });
+
+    return () => controller.abort();
+  }, [listingId]);
 
   useEffect(() => {
     let active = true;
@@ -59,7 +81,8 @@ export default function TenantForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (alreadyApplied || rentingListingId != null) return;
+    if (listingExternal !== false || alreadyApplied || rentingListingId != null)
+      return;
     setLoading(true);
     setError('');
 
@@ -118,7 +141,26 @@ export default function TenantForm() {
         </div>
 
         <div className={styles.body}>
-          {rentingListingId != null ? (
+          {listingExternal === null ? (
+            <p style={{ textAlign: 'center', margin: '1.5rem 0', color: 'var(--text-secondary)' }}>
+              Checking listing availability...
+            </p>
+          ) : listingExternal ? (
+            <div className={`${styles.alert} ${styles.alertInfo}`}>
+              <Info size={22} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong style={{ display: 'block', marginBottom: '0.25rem' }}>External Listing</strong>
+                <span>Imported from an external source. Applications are not accepted through DRAS.</span>
+                <div style={{ marginTop: '0.75rem' }}>
+                  <Link to={returnTo} className={styles.backLinkBtn}>
+                    {returnLabel}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {rentingListingId != null ? (
             <div className={`${styles.alert} ${styles.alertInfo}`}>
               <Info size={22} style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
@@ -285,6 +327,8 @@ export default function TenantForm() {
               </button>
             </div>
           </form>
+            </>
+          )}
         </div>
       </div>
     </div>
