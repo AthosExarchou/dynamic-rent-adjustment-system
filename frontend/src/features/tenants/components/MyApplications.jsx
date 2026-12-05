@@ -9,7 +9,8 @@ import {
   CheckCircle2,
   Search,
   Clock,
-  Building2
+  Building2,
+  Globe
 } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
@@ -334,6 +335,11 @@ export default function MyApplications() {
                               {listingUnavailable && (
                                 <span className={`${styles.badge} ${styles.badgeUnavailable}`}>
                                   Listing {app.status.toLowerCase()}
+                                </span>
+                              )}
+                              {app.external && (
+                                <span className={`${styles.badge} ${styles.badgeUnavailable}`}>
+                                  <Globe size={14} /> External source
                                 </span>
                               )}
                             </div>

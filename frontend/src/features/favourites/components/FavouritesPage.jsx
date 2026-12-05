@@ -441,14 +441,20 @@ export default function FavouritesPage() {
                     <Search size={16} /> View Details
                   </Link>
 
-                  {isUserOnly && !listing.rented && listing.status !== 'RENTED' && !listing.external && (
-                    <Link
-                      to={`/tenant/rent/${listing.id}`}
-                      state={{ from: pageFrom }}
-                      className={styles.applyBtn}
-                    >
-                      Apply for Rental
-                    </Link>
+                  {isUserOnly && (
+                    listing.external ? (
+                      <span className={styles.externalBadge}>
+                        External listing
+                      </span>
+                    ) : !listing.rented && listing.status !== 'RENTED' && (
+                      <Link
+                        to={`/tenant/rent/${listing.id}`}
+                        state={{ from: pageFrom }}
+                        className={styles.applyBtn}
+                      >
+                        Apply for Rental
+                      </Link>
+                    )
                   )}
                 </div>
               </div>

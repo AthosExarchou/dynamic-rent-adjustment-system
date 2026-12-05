@@ -306,20 +306,20 @@ export default function ListingList() {
                     <Search size={16} /> View Details
                   </Link>
                   {isUserOnly && (
-                    l.external === true ? (
-                      <span
-                        className={`${styles.btn} ${styles.btnExternal} ${styles.actionBtn}`}
-                        title="Imported from an external source. Applications are not accepted through DRAS."
-                      >
-                        <Globe size={16} /> External listing
-                      </span>
-                    ) : rentingListingId === Number(l.id) ? (
+                    rentingListingId === Number(l.id) ? (
                       <span className={`${styles.btn} ${styles.btnApplied} ${styles.actionBtn}`} style={{ backgroundColor: '#198754', borderColor: '#198754' }} title="You are currently renting this property">
                         <Check size={16} /> Renting
                       </span>
                     ) : appliedListingIds.includes(Number(l.id)) ? (
                       <span className={`${styles.btn} ${styles.btnApplied} ${styles.actionBtn}`} title="You have already applied for this property">
                         <Check size={16} /> Applied
+                      </span>
+                    ) : l.external ? (
+                      <span
+                        className={`${styles.btn} ${styles.btnExternal} ${styles.actionBtn}`}
+                        title="Imported from an external source. Applications are not accepted through DRAS."
+                      >
+                        <Globe size={16} /> External listing
                       </span>
                     ) : (
                       <Link to={`/tenant/rent/${l.id}`} state={{ from: detailFrom }} className={`${styles.btn} ${styles.btnPrimary} ${styles.actionBtn}`}>

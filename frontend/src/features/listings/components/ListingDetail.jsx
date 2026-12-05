@@ -455,18 +455,18 @@ export default function ListingDetail() {
                 )
               )
             ) : isUserOnly && (
-              listing.external ? (
-                <div className={styles.rentedNoticeBanner}>
-                  <Globe size={18} className={styles.rentedNoticeIcon} />
-                  <span>Imported from an external source. Applications are not accepted through DRAS.</span>
-                </div>
-              ) : rentingListingId === Number(listing.id) ? (
+              rentingListingId === Number(listing.id) ? (
                 <div className={styles.appliedBadge} style={{ backgroundColor: '#198754', borderColor: '#198754' }}>
                   <CheckCircle2 size={18} /> Currently Renting
                 </div>
               ) : appliedListingIds.includes(Number(listing.id)) ? (
                 <div className={styles.appliedBadge}>
                   <CheckCircle2 size={18} /> Application Submitted
+                </div>
+              ) : listing.external ? (
+                <div className={styles.rentedNoticeBanner}>
+                  <Globe size={18} className={styles.rentedNoticeIcon} />
+                  <span>Imported from an external source. Applications are not accepted through DRAS.</span>
                 </div>
               ) : (
                 <Link

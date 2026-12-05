@@ -622,6 +622,28 @@
   color: #ffffff;
 }
 
+.externalBadge {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background-color: #eff6ff;
+  color: #1e40af;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: default;
+}
+
+[data-theme='dark'] .externalBadge {
+  background-color: rgba(30, 64, 175, 0.2);
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.3);
+}
+
 /* Empty State */
 .emptyState {
   text-align: center;

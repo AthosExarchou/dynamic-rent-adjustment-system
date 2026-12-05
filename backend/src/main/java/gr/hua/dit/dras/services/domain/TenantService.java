@@ -352,6 +352,7 @@ public class TenantService {
         summary.put("bedrooms", listing.getBedrooms());
         summary.put("bathrooms", listing.getBathrooms());
         summary.put("status", listing.getStatus() != null ? listing.getStatus().name() : null);
+        summary.put("external", listing.isExternal());
         List<String> images = imagePolicy.forListing(listing);
         summary.put("image", images.isEmpty() ? null : images.get(0));
         return summary;

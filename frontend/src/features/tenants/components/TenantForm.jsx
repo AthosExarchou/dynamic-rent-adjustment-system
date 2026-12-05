@@ -27,6 +27,7 @@ export default function TenantForm() {
   const [alreadyApplied, setAlreadyApplied] = useState(false);
   const [rentingListingId, setRentingListingId] = useState(null);
   const [listingExternal, setListingExternal] = useState(null);
+  const [listingLoadError, setListingLoadError] = useState(false);
 
   const handleBackToDetails = (e) => {
     e.preventDefault();
@@ -42,9 +43,10 @@ export default function TenantForm() {
   useEffect(() => {
     const controller = new AbortController();
     setListingExternal(null);
+    setListingLoadError(false);
 
     if (!listingId) {
-      setListingExternal(false);
+      setListingLoadError(true);
       return () => controller.abort();
     }
 
@@ -54,7 +56,7 @@ export default function TenantForm() {
       })
       .catch(err => {
         if (err.name === 'AbortError') return;
-        setListingExternal(false);
+        setListingLoadError(true);
       });
 
     return () => controller.abort();
@@ -141,7 +143,20 @@ export default function TenantForm() {
         </div>
 
         <div className={styles.body}>
-          {listingExternal === null ? (
+          {listingLoadError ? (
+            <div className={`${styles.alert} ${styles.alertDanger}`}>
+              <Info size={22} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Listing Unavailable</strong>
+                <span>Could not load listing details. The listing may not exist or there was a temporary error.</span>
+                <div style={{ marginTop: '0.75rem' }}>
+                  <Link to={returnTo} className={styles.backLinkBtn}>
+                    {returnLabel}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : listingExternal === null ? (
             <p style={{ textAlign: 'center', margin: '1.5rem 0', color: 'var(--text-secondary)' }}>
               Checking listing availability...
             </p>
