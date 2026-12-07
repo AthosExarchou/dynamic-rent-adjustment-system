@@ -243,7 +243,7 @@ public class ListingService {
         return Sort.by(allowed);
     }
 
-    private static final int MAX_SEARCH_TOKENS = 5;
+    private static final int MAX_SEARCH_TOKENS = 10;
 
     private Specification<Listing> applySearchTokens(Specification<Listing> spec, String value, boolean includeDescription) {
         String[] tokens = value.trim().toLowerCase().split("\\s+");
