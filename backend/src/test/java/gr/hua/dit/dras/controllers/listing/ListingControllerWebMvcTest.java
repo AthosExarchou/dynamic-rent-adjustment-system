@@ -6,6 +6,9 @@ import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.ListingCreateDTO;
 import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.Listing;
+import gr.hua.dit.dras.entities.Owner;
+import gr.hua.dit.dras.entities.Tenant;
+import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
@@ -34,6 +37,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -100,6 +104,66 @@ class ListingControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].title").value("Public Listing"));
+    }
+
+    @Test
+    @DisplayName("Public GET /listings/{id} hides a pending listing")
+    void getListing_Unauthenticated_PendingReturnsNotFound() throws Exception {
+        Listing listing = createTestListing(2, "Pending Listing", ListingStatus.PENDING);
+        when(listingService.getListing(2)).thenReturn(listing);
+
+        mockMvc.perform(get("/listings/2"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("GET /listings/{id} lets an admin view a pending listing")
+    @WithMockUser(authorities = "ADMIN")
+    void getListing_Admin_PendingReturnsOk() throws Exception {
+        Listing listing = createTestListing(2, "Pending Listing", ListingStatus.PENDING);
+        when(listingService.getListing(2)).thenReturn(listing);
+
+        mockMvc.perform(get("/listings/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    @DisplayName("GET /listings/{id} lets the owner view their own pending listing")
+    @WithMockUser(authorities = "OWNER")
+    void getListing_Owner_PendingReturnsOk() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 7);
+        Owner owner = new Owner();
+        owner.setUser(user);
+
+        Listing listing = createTestListing(2, "Pending Listing", ListingStatus.PENDING);
+        listing.setOwner(owner);
+        when(listingService.getListing(2)).thenReturn(listing);
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/listings/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    @DisplayName("GET /listings/{id} lets the assigned tenant view a rented listing")
+    @WithMockUser(authorities = "TENANT")
+    void getListing_Tenant_RentedReturnsOk() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 8);
+        Tenant tenant = new Tenant();
+        tenant.setUser(user);
+
+        Listing listing = createTestListing(2, "Rented Listing", ListingStatus.RENTED);
+        listing.setTenant(tenant);
+        when(listingService.getListing(2)).thenReturn(listing);
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/listings/2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RENTED"));
     }
 
     @Test

@@ -7,6 +7,7 @@ import gr.hua.dit.dras.dto.ListingFilterPageResponse;
 import gr.hua.dit.dras.dto.PriceSuggestionDTO;
 import gr.hua.dit.dras.dto.PriceSuggestionRequestDTO;
 import gr.hua.dit.dras.entities.*;
+import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.services.domain.*;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
 import jakarta.servlet.http.HttpSession;
@@ -17,6 +18,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
@@ -91,7 +95,39 @@ public class ListingController {
     @GetMapping("/{id}")
     public ResponseEntity<?> showListing(@PathVariable Integer id) {
         Listing l = listingService.getListing(id);
+        if (l.getStatus() != ListingStatus.APPROVED && !canViewUnapproved(l)) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(this.listingMapper.map(l));
+    }
+
+    /**
+     * Non-approved listings are visible only to admins, the owner who created them,
+     * and the tenant assigned to a rented listing.
+     */
+    private boolean canViewUnapproved(Listing listing) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        if (auth.getAuthorities().stream().anyMatch(a -> "ADMIN".equals(a.getAuthority()))) {
+            return true;
+        }
+        return userService.getCurrentUserOptional()
+                .map(user -> isOwner(user, listing) || isAssignedTenant(user, listing))
+                .orElse(false);
+    }
+
+    private boolean isOwner(User user, Listing listing) {
+        return listing.getOwner() != null
+                && listing.getOwner().getUser() != null
+                && user.getId().equals(listing.getOwner().getUser().getId());
+    }
+
+    private boolean isAssignedTenant(User user, Listing listing) {
+        return listing.getTenant() != null
+                && listing.getTenant().getUser() != null
+                && user.getId().equals(listing.getTenant().getUser().getId());
     }
 
     @GetMapping("/filter")

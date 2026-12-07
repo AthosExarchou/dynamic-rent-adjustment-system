@@ -58,14 +58,24 @@ public class ListingService {
         this.tenantService = tenantService;
     }
 
+    /**
+     * Returns the public catalog. Only approved listings are exposed; pending and
+     * rejected listings stay private to their owner and admins.
+     */
     @Transactional(readOnly = true)
     public List<Listing> getListings() {
-        return listingRepository.findAll(LISTING_ORDER);
+        return listingRepository.findAll(approvedListings(), LISTING_ORDER);
     }
 
     @Transactional(readOnly = true)
     public List<Listing> getLocalListings() {
-        return listingRepository.findByExternalFalse();
+        Specification<Listing> spec = approvedListings()
+                .and((root, query, cb) -> cb.isFalse(root.get("external")));
+        return listingRepository.findAll(spec, LISTING_ORDER);
+    }
+
+    private Specification<Listing> approvedListings() {
+        return (root, query, cb) -> cb.equal(root.get("status"), APPROVED);
     }
 
     @Transactional(readOnly = true)

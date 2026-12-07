@@ -223,7 +223,7 @@ class ListingFilterSpecificationTest {
     }
 
     @Test
-    @DisplayName("Unfiltered listings use the same order as filtered listings")
+    @DisplayName("Public listings exclude non-approved rows and use the same order as filtered listings")
     void getListings_DefaultOrder() {
         Instant sharedTime = Instant.now().minus(10, ChronoUnit.DAYS);
         setUpdatedAtNative(listingPanormouStudio.getId(), sharedTime);
@@ -236,12 +236,21 @@ class ListingFilterSpecificationTest {
         assertThat(listingService.getListings())
                 .extracting(Listing::getId)
                 .containsExactly(
-                        listingRejectedMaisonette.getId(),
-                        listingPendingApartment.getId(),
                         listingKypseliFlat.getId(),
                         listingKifisiaMaisonette.getId(),
                         listingGlyfadaPenthouse.getId(),
                         listingPanormouStudio.getId()
+                );
+    }
+
+    @Test
+    @DisplayName("Local public listings exclude non-approved and external rows")
+    void getLocalListings_ExcludesNonApprovedAndExternal() {
+        assertThat(listingService.getLocalListings())
+                .extracting(Listing::getId)
+                .containsExactlyInAnyOrder(
+                        listingPanormouStudio.getId(),
+                        listingKifisiaMaisonette.getId()
                 );
     }
 
