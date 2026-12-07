@@ -628,10 +628,7 @@
 }
 
 .footerLink:hover {
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: #3b82f6;
 }
 
 .footerDivider {
@@ -679,10 +676,7 @@
 }
 
 .socialLink:hover {
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: #3b82f6;
 }
 
 /* Mobile Responsive */
