@@ -21,6 +21,8 @@ import gr.hua.dit.dras.web.exception.RestExceptionHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -299,28 +301,37 @@ class ListingControllerWebMvcTest {
         listing.setYearBuilt(2010);
         listing.setFloor(2);
 
-        when(listingService.filterListings(any(ListingFilterDTO.class))).thenReturn(List.of(listing));
+        when(listingService.filterListings(any(ListingFilterDTO.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(listing), org.springframework.data.domain.PageRequest.of(0, 9), 1));
+        when(listingService.getApprovedAveragePricePerM2()).thenReturn(12.5);
 
         mockMvc.perform(get("/listings/filter"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].title").value("Modern Studio"))
-                .andExpect(jsonPath("$[0].subtitle").value("Near Metro"))
-                .andExpect(jsonPath("$[0].propertyType").value("STUDIO"))
-                .andExpect(jsonPath("$[0].price").value(600))
-                .andExpect(jsonPath("$[0].bedrooms").value(1))
-                .andExpect(jsonPath("$[0].bathrooms").value(1))
-                .andExpect(jsonPath("$[0].sizeM2").value(35))
-                .andExpect(jsonPath("$[0].yearBuilt").value(2010))
-                .andExpect(jsonPath("$[0].floor").value(2))
-                .andExpect(jsonPath("$[0].status").value("APPROVED"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Modern Studio"))
+                .andExpect(jsonPath("$.content[0].subtitle").value("Near Metro"))
+                .andExpect(jsonPath("$.content[0].propertyType").value("STUDIO"))
+                .andExpect(jsonPath("$.content[0].price").value(600))
+                .andExpect(jsonPath("$.content[0].bedrooms").value(1))
+                .andExpect(jsonPath("$.content[0].bathrooms").value(1))
+                .andExpect(jsonPath("$.content[0].sizeM2").value(35))
+                .andExpect(jsonPath("$.content[0].yearBuilt").value(2010))
+                .andExpect(jsonPath("$.content[0].floor").value(2))
+                .andExpect(jsonPath("$.content[0].status").value("APPROVED"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(9))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.avgPricePerM2").value(12.5));
     }
 
     @Test
     @DisplayName("GET /listings/filter with all query parameters correctly binds to ListingFilterDTO")
     void filterListings_WithAllQueryParams_BindsToFilterDtoAndReturnsOk() throws Exception {
         Listing listing = createTestListing(5, "Luxury Penthouse", ListingStatus.APPROVED);
-        when(listingService.filterListings(any(ListingFilterDTO.class))).thenReturn(List.of(listing));
+        when(listingService.filterListings(any(ListingFilterDTO.class), any(Pageable.class))).thenReturn(new PageImpl<>(List.of(listing)));
 
         mockMvc.perform(get("/listings/filter")
                         .param("search", "Penthouse")
@@ -340,11 +351,11 @@ class ListingControllerWebMvcTest {
                         .param("updatedBefore", "2024-12-31")
                         .param("externalOnly", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(5))
-                .andExpect(jsonPath("$[0].title").value("Luxury Penthouse"));
+                .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.content[0].title").value("Luxury Penthouse"));
 
         ArgumentCaptor<ListingFilterDTO> captor = ArgumentCaptor.forClass(ListingFilterDTO.class);
-        verify(listingService).filterListings(captor.capture());
+        verify(listingService).filterListings(captor.capture(), any(Pageable.class));
 
         ListingFilterDTO captured = captor.getValue();
         assertThat(captured.getSearch()).isEqualTo("Penthouse");
@@ -366,20 +377,41 @@ class ListingControllerWebMvcTest {
     }
 
     @Test
-    @DisplayName("GET /listings/filter when no listings match returns empty JSON array")
-    void filterListings_WhenEmpty_ReturnsEmptyArray() throws Exception {
-        when(listingService.filterListings(any(ListingFilterDTO.class))).thenReturn(List.of());
+    @DisplayName("GET /listings/filter when no listings match returns an empty page")
+    void filterListings_WhenEmpty_ReturnsEmptyPage() throws Exception {
+        when(listingService.filterListings(any(ListingFilterDTO.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), org.springframework.data.domain.PageRequest.of(0, 20), 0));
+        when(listingService.getApprovedAveragePricePerM2()).thenReturn(null);
 
         mockMvc.perform(get("/listings/filter"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.totalPages").value(0))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.avgPricePerM2").isEmpty());
+    }
+
+    @Test
+    @DisplayName("GET /listings/filter still returns listings when average calculation fails")
+    void filterListings_AverageFails_ReturnsPageWithNullAverage() throws Exception {
+        Listing listing = createTestListing(1, "Modern Studio", ListingStatus.APPROVED);
+        when(listingService.filterListings(any(ListingFilterDTO.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(listing), org.springframework.data.domain.PageRequest.of(0, 9), 1));
+        when(listingService.getApprovedAveragePricePerM2()).thenThrow(new RuntimeException("db down"));
+
+        mockMvc.perform(get("/listings/filter"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.avgPricePerM2").isEmpty());
     }
 
     @Test
     @DisplayName("GET /listings/filter returns 400 when service throws IllegalArgumentException")
     void filterListings_ServiceThrowsIllegalArgumentException_ReturnsBadRequest() throws Exception {
-        when(listingService.filterListings(any(ListingFilterDTO.class)))
+        when(listingService.filterListings(any(ListingFilterDTO.class), any(Pageable.class)))
                 .thenThrow(new IllegalArgumentException("Invalid price range."));
 
         mockMvc.perform(get("/listings/filter")
@@ -387,6 +419,9 @@ class ListingControllerWebMvcTest {
                         .param("maxPrice", "500"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Invalid price range."));
+
+        verify(listingService).filterListings(any(ListingFilterDTO.class), any(Pageable.class));
+        verify(listingService, org.mockito.Mockito.never()).getApprovedAveragePricePerM2();
     }
 
     @Test

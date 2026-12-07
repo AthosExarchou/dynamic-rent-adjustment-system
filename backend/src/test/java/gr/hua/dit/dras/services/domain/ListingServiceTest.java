@@ -8,10 +8,14 @@ import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
@@ -25,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.data.domain.Pageable.unpaged;
 
 import org.springframework.security.access.AccessDeniedException;
 import gr.hua.dit.dras.model.enums.ListingStatus;
@@ -139,12 +144,12 @@ public class ListingServiceTest {
         filter.setMaxPrice(500);
 
         List<Listing> expectedListings = List.of(new Listing(), new Listing());
-        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expectedListings);
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(expectedListings));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEqualTo(expectedListings);
-        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -153,12 +158,143 @@ public class ListingServiceTest {
         filter.setSearch("Athens Studio");
 
         List<Listing> expectedListings = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expectedListings);
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(expectedListings));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEqualTo(expectedListings);
-        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository).findAll(anyListingSpecification(), any(Pageable.class));
+    }
+
+    @Test
+    void filterListings_shouldClampPageSizeAndRejectUnknownSort() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        listingService.filterListings(filter, PageRequest.of(2, 5000, Sort.by("password")));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        Pageable used = captor.getValue();
+        assertThat(used.getPageNumber()).isEqualTo(2);
+        assertThat(used.getPageSize()).isEqualTo(100);
+        assertThat(used.getSort()).isEqualTo(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void filterListings_shouldKeepWhitelistedSort() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        listingService.filterListings(filter, PageRequest.of(0, 5, Sort.by("price").ascending()));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        assertThat(captor.getValue().getSort()).isEqualTo(Sort.by(Sort.Order.asc("price"), Sort.Order.desc("id")));
+        assertThat(captor.getValue().getPageSize()).isEqualTo(5);
+    }
+
+    @Test
+    void filterListings_shouldNormalizeUnpagedInput() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        listingService.filterListings(filter, org.springframework.data.domain.Pageable.unpaged());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        Pageable used = captor.getValue();
+        assertThat(used.isPaged()).isTrue();
+        assertThat(used.getPageNumber()).isEqualTo(0);
+        assertThat(used.getPageSize()).isEqualTo(100);
+        assertThat(used.getSort()).isEqualTo(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void filterListings_shouldClampNegativePageAndDefaultInvalidSize() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        Pageable badPageable = mock(Pageable.class);
+        when(badPageable.isUnpaged()).thenReturn(false);
+        when(badPageable.getPageNumber()).thenReturn(-3);
+        when(badPageable.getPageSize()).thenReturn(0);
+        when(badPageable.getSort()).thenReturn(Sort.unsorted());
+
+        listingService.filterListings(filter, badPageable);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        Pageable used = captor.getValue();
+        assertThat(used.getPageNumber()).isEqualTo(0);
+        assertThat(used.getPageSize()).isEqualTo(20);
+        assertThat(used.getSort()).isEqualTo(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void filterListings_shouldNormalizeNullPageable() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        listingService.filterListings(filter, null);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        Pageable used = captor.getValue();
+        assertThat(used.getPageNumber()).isEqualTo(0);
+        assertThat(used.getPageSize()).isEqualTo(100);
+        assertThat(used.getSort()).isEqualTo(Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void filterListings_shouldAppendIdTiebreakerForCustomSort() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(new Listing())));
+
+        listingService.filterListings(filter, PageRequest.of(0, 10, Sort.by("price").ascending()));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(listingRepository).findAll(anyListingSpecification(), captor.capture());
+        assertThat(captor.getValue().getSort()).isEqualTo(Sort.by(Sort.Order.asc("price"), Sort.Order.desc("id")));
+    }
+
+    @Test
+    void getApprovedAveragePricePerM2_shouldReturnNullWhenNoStats() {
+        when(listingRepository.findApprovedPriceStats()).thenReturn(null);
+
+        assertThat(listingService.getApprovedAveragePricePerM2()).isNull();
+    }
+
+    @Test
+    void getApprovedAveragePricePerM2_shouldUseWeightedAverageWhenAreaExists() {
+        gr.hua.dit.dras.repositories.ListingRepository.ApprovedPriceStats stats =
+                mock(gr.hua.dit.dras.repositories.ListingRepository.ApprovedPriceStats.class);
+        when(stats.getListingCount()).thenReturn(2L);
+        when(stats.getTotalPrice()).thenReturn(30.0);
+        when(stats.getTotalWeighted()).thenReturn(7000.0);
+        when(stats.getTotalArea()).thenReturn(100.0);
+        when(listingRepository.findApprovedPriceStats()).thenReturn(stats);
+
+        assertThat(listingService.getApprovedAveragePricePerM2()).isEqualTo(70.0);
+    }
+
+    @Test
+    void getApprovedAveragePricePerM2_shouldFallbackToSimpleMeanWhenAreaIsZero() {
+        gr.hua.dit.dras.repositories.ListingRepository.ApprovedPriceStats stats =
+                mock(gr.hua.dit.dras.repositories.ListingRepository.ApprovedPriceStats.class);
+        when(stats.getListingCount()).thenReturn(2L);
+        when(stats.getTotalPrice()).thenReturn(30.0);
+        when(stats.getTotalWeighted()).thenReturn(0.0);
+        when(stats.getTotalArea()).thenReturn(0.0);
+        when(listingRepository.findApprovedPriceStats()).thenReturn(stats);
+
+        assertThat(listingService.getApprovedAveragePricePerM2()).isEqualTo(15.0);
     }
 
     @Test
@@ -167,10 +303,10 @@ public class ListingServiceTest {
         filter.setMinPrice(500);
         filter.setMaxPrice(100);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid price range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -179,10 +315,10 @@ public class ListingServiceTest {
         filter.setUpdatedAfter(LocalDate.of(2026, 6, 20));
         filter.setUpdatedBefore(LocalDate.of(2026, 6, 19));
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid date range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -191,10 +327,10 @@ public class ListingServiceTest {
         filter.setUpdatedAfter(LocalDate.of(2026, 6, 20));
         filter.setUpdatedBefore(LocalDate.of(2026, 6, 20));
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid date range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -202,10 +338,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setUpdatedAfter(LocalDate.now().plusDays(2));
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cannot be in the future");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -214,10 +350,10 @@ public class ListingServiceTest {
         filter.setMinBedrooms(4);
         filter.setMaxBedrooms(2);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid bedroom range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -226,10 +362,10 @@ public class ListingServiceTest {
         filter.setMinBathrooms(3);
         filter.setMaxBathrooms(1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid bathroom range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -238,10 +374,10 @@ public class ListingServiceTest {
         filter.setMinYear(2020);
         filter.setMaxYear(2010);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid year built range");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -249,10 +385,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinPrice(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Minimum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -260,10 +396,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinPrice(20001);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Minimum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -271,10 +407,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxPrice(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Maximum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -282,10 +418,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxPrice(20001);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Maximum price must be between 0 and 20000.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -293,10 +429,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinBedrooms(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -304,10 +440,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinBedrooms(11);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -315,10 +451,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxBedrooms(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -326,10 +462,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxBedrooms(11);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bedrooms must be between 0 and 10.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -337,10 +473,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinBathrooms(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -348,10 +484,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinBathrooms(6);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -359,10 +495,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxBathrooms(-1);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -370,10 +506,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxBathrooms(6);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Bathrooms must be between 0 and 5.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -381,10 +517,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinYear(1799);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -393,10 +529,10 @@ public class ListingServiceTest {
         int futureYear = Year.now().getValue() + 6;
         filter.setMinYear(futureYear);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -404,10 +540,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxYear(1799);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -416,10 +552,10 @@ public class ListingServiceTest {
         int futureYear = Year.now().getValue() + 6;
         filter.setMaxYear(futureYear);
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Year built must be between 1800 and");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -427,10 +563,10 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setUpdatedBefore(LocalDate.now().plusDays(1));
 
-        assertThatThrownBy(() -> listingService.filterListings(filter))
+        assertThatThrownBy(() -> listingService.filterListings(filter, unpaged()).getContent())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Updated Before date cannot be in the future.");
-        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository, never()).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -453,12 +589,12 @@ public class ListingServiceTest {
         filter.setExternalOnly(true);
 
         List<Listing> expected = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(expected));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -468,12 +604,12 @@ public class ListingServiceTest {
         filter.setExternalOnly(false);
 
         List<Listing> expected = List.of(new Listing());
-        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(expected));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test
@@ -481,12 +617,12 @@ public class ListingServiceTest {
         ListingFilterDTO filter = new ListingFilterDTO();
 
         List<Listing> expected = List.of(new Listing(), new Listing());
-        when(listingRepository.findAll(anyListingSpecification(), any(Sort.class))).thenReturn(expected);
+        when(listingRepository.findAll(anyListingSpecification(), any(Pageable.class))).thenReturn(new PageImpl<>(expected));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEqualTo(expected);
-        verify(listingRepository).findAll(anyListingSpecification(), any(Sort.class));
+        verify(listingRepository).findAll(anyListingSpecification(), any(Pageable.class));
     }
 
     @Test

@@ -19,7 +19,7 @@ import { useAuth } from '../../auth';
 import { FavouriteButton } from '../../favourites';
 import apiClient from '../../../shared/api/client';
 import styles from './ListingList.module.css';
-import PriceDropIndicator, { computeAvgPricePerM2 } from './PriceDropIndicator';
+import PriceDropIndicator from './PriceDropIndicator';
 import { Pagination } from '../../../shared/components/Pagination';
 import ListingFilterForm from './ListingFilterForm';
 import {
@@ -40,6 +40,8 @@ export default function ListingList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
   const [avgPricePerM2, setAvgPricePerM2] = useState(null);
+  const [totalElements, setTotalElements] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [filter, setFilter] = useState(() => readListingFilterParams(new URLSearchParams(searchParams)));
   const [filterError, setFilterError] = useState(null);
 
@@ -66,7 +68,7 @@ export default function ListingList() {
     return () => { active = false; };
   }, [isAuthenticated, roles]);
 
-  // Extract filter-only query params to prevent re-fetching on page change
+  // Filter-only query params. `page` is excluded so changing filters resets paging.
   const filterParamsString = useMemo(() => {
     const p = new URLSearchParams(searchParams);
     p.delete('page');
@@ -88,93 +90,86 @@ export default function ListingList() {
   const activeFiltersCount = countActiveListingFilters(normalizedFilter);
   const hasActiveFilters = requestParamsString.length > 0;
 
-  const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const rawPage = searchParams.get('page');
+  const parsedPage = rawPage === null ? 1 : Number.parseInt(rawPage, 10);
+  const currentPage = rawPage === null
+    ? 1
+    : (/^\d+$/.test(rawPage) && Number.isSafeInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1);
 
-  const handlePageChange = useCallback((newPage) => {
+  const handlePageChange = useCallback((newPage, options = {}) => {
     const nextParams = new URLSearchParams(searchParams);
     if (newPage <= 1) {
       nextParams.delete('page');
     } else {
       nextParams.set('page', String(newPage));
     }
-    setSearchParams(nextParams);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setSearchParams(nextParams, options);
+    if (!options.replace) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [searchParams, setSearchParams]);
 
   // Remember the current page and filters so the detail page can link back here
   const detailFrom = `${location.pathname}${location.search}`;
 
-  const fetchListings = useCallback(async (signal) => {
+  const fetchPage = useCallback(async (signal) => {
     setLoading(true);
     try {
-      const data = await apiClient('/listings', signal ? { signal } : {});
-      const approved = data.filter(l => l.status === 'APPROVED' || l.approved);
-      setListings(approved);
-      setAvgPricePerM2(computeAvgPricePerM2(approved));
+      const params = new URLSearchParams(requestParamsString);
+      params.set('page', String(currentPage - 1)); // Spring Data page numbers are 0-based
+      params.set('size', String(PAGE_SIZE));
+      const data = await apiClient(`/listings/filter?${params.toString()}`, signal ? { signal } : {});
+      if (signal?.aborted) return;
+      const content = data?.content ?? [];
+      setListings(content);
+      setTotalElements(data?.totalElements ?? 0);
+      setTotalPages(data?.totalPages ?? 0);
+      setAvgPricePerM2(typeof data?.avgPricePerM2 === 'number' ? data.avgPricePerM2 : null);
       setError(null);
     } catch (err) {
       if (err.name === 'AbortError') return;
-      console.error("Failed to fetch listings:", err);
+      console.error('Failed to fetch listings:', err);
       setListings([]);
-      setError("Failed to load listings.");
+      setTotalElements(0);
+      setTotalPages(0);
+      setAvgPricePerM2(null);
+      setError('Failed to load listings.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [requestParamsString, currentPage]);
 
-  const applyFilter = useCallback(async (paramsString, signal) => {
-    setLoading(true);
-    try {
-      const data = await apiClient(`/listings/filter?${paramsString}`, signal ? { signal } : {});
-      const approved = data.filter(l => l.status === 'APPROVED' || l.approved);
-      setListings(approved);
-      setAvgPricePerM2(prev => prev ?? computeAvgPricePerM2(approved));
-      setError(null);
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      console.warn("Filter request failed.");
-      setListings([]);
-      setError("Filter request failed.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Whenever filter search parameters change, fetch and filter listings
   useEffect(() => {
-    const controller = new AbortController();
     setFilter(normalizedFilter);
     setFilterError(filterValidationError);
+  }, [normalizedFilter, filterValidationError]);
+
+  useEffect(() => {
+    const controller = new AbortController();
 
     if (filterValidationError) {
       setListings([]);
+      setTotalElements(0);
+      setTotalPages(0);
+      setAvgPricePerM2(null);
       setError(null);
       setLoading(false);
       return () => controller.abort();
     }
 
-    if (requestParamsString) {
-      applyFilter(requestParamsString, controller.signal);
-    } else {
-      fetchListings(controller.signal);
-    }
-
+    fetchPage(controller.signal);
     return () => controller.abort();
-  }, [normalizedFilter, filterValidationError, requestParamsString, applyFilter, fetchListings]);
+  }, [filterValidationError, fetchPage]);
 
-  const paginatedListings = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return listings.slice(start, start + PAGE_SIZE);
-  }, [listings, currentPage]);
-
+  // If the current page no longer exists (filters shrank the result set), go to the last page
   useEffect(() => {
-    if (!loading && listings.length > 0) {
-      const maxPage = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
-      if (currentPage > maxPage) {
-        handlePageChange(maxPage);
-      }
+    const lastPage = Math.max(totalPages, 1);
+    if (!loading && currentPage > lastPage) {
+      handlePageChange(lastPage, { replace: true });
     }
-  }, [listings.length, currentPage, loading, handlePageChange]);
+  }, [loading, totalPages, currentPage, handlePageChange]);
 
   const handleFilterChange = (field, value) => {
     // Keep URL validation errors visible until Apply sends the draft.
@@ -247,10 +242,14 @@ export default function ListingList() {
         <div className={styles.emptyState}>
           <p style={{color: 'red'}}>{error}</p>
         </div>
+      ) : !loading && totalPages > 0 && currentPage > totalPages ? (
+        <div className={styles.emptyState}>
+          <p>Loading listings...</p>
+        </div>
       ) : listings.length > 0 ? (
         <>
           <div className={styles.grid}>
-          {paginatedListings.map(l => {
+          {listings.map(l => {
             const hasImages = l.images && l.images.length > 0;
             const cardImageUrl = hasImages ? (getImageUrl(l.images[0]) || DEFAULT_LISTING_IMAGE) : DEFAULT_LISTING_IMAGE;
             return (
@@ -335,7 +334,7 @@ export default function ListingList() {
         </div>
         <Pagination
           currentPage={currentPage}
-          totalItems={listings.length}
+          totalItems={totalElements}
           pageSize={PAGE_SIZE}
           onPageChange={handlePageChange}
         />

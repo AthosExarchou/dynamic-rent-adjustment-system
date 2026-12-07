@@ -28,6 +28,26 @@ public interface ListingRepository extends JpaRepository<Listing, Integer>, JpaS
     long countByExternalTrue();
     long countByExternalFalse();
     long countByStatus(ListingStatus status);
+
+    @Query("""
+            select count(l) as listingCount,
+                   coalesce(sum(l.pricePerM2 * 1.0), 0.0) as totalPrice,
+                   coalesce(sum(case when l.sizeM2 is not null and l.sizeM2 > 0 then l.pricePerM2 * 1.0 * l.sizeM2 else 0.0 end), 0.0) as totalWeighted,
+                   coalesce(sum(case when l.sizeM2 is not null and l.sizeM2 > 0 then l.sizeM2 * 1.0 else 0.0 end), 0.0) as totalArea
+            from Listing l
+            where l.status = gr.hua.dit.dras.model.enums.ListingStatus.APPROVED
+              and l.pricePerM2 is not null
+              and l.pricePerM2 > 0
+            """)
+    ApprovedPriceStats findApprovedPriceStats();
+
+    interface ApprovedPriceStats {
+        Long getListingCount();
+        Number getTotalPrice();
+        Number getTotalWeighted();
+        Number getTotalArea();
+    }
+
     @Query("""
             select l.id from Listing l
             where l.external = true and l.dateScraped < :cutoff

@@ -24,6 +24,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.springframework.data.domain.Pageable.unpaged;
 
 @DataJpaTest
 class ListingFilterSpecificationTest {
@@ -174,7 +175,7 @@ class ListingFilterSpecificationTest {
     void filter_DefaultFilter_ReturnsAllApprovedOnly() {
         ListingFilterDTO filter = new ListingFilterDTO();
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -196,7 +197,7 @@ class ListingFilterSpecificationTest {
         setUpdatedAtNative(listingGlyfadaPenthouse.getId(), now.minus(4, ChronoUnit.DAYS));
 
         ListingFilterDTO filter = new ListingFilterDTO();
-        assertThat(listingService.filterListings(filter))
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
                 .extracting(Listing::getId)
                 .containsExactly(
                         listingKypseliFlat.getId(),
@@ -211,7 +212,7 @@ class ListingFilterSpecificationTest {
         setUpdatedAtNative(listingKifisiaMaisonette.getId(), sharedTime);
         setUpdatedAtNative(listingKypseliFlat.getId(), sharedTime);
 
-        assertThat(listingService.filterListings(filter))
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
                 .extracting(Listing::getId)
                 .containsExactly(
                         listingKypseliFlat.getId(),
@@ -250,12 +251,12 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("Solonos"); // matches listingPendingApartment
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEmpty();
 
         filter.setSearch("Inappropriate"); // matches listingRejectedMaisonette
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEmpty();
     }
@@ -268,7 +269,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("pEnThOuSe");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -281,7 +282,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("aMbElOkIpI");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -294,7 +295,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("drosopoulou");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -307,7 +308,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("GaRdEn");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -321,7 +322,7 @@ class ListingFilterSpecificationTest {
         // "Studio" is in title, "Metro" is in subtitle
         filter.setSearch("Studio Metro");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -329,7 +330,7 @@ class ListingFilterSpecificationTest {
 
         // "Studio" matches Panormou, but "Glyfada" does not match Panormou
         filter.setSearch("Studio Glyfada");
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEmpty();
     }
@@ -340,7 +341,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("   Panormou     Studio   ");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -353,7 +354,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setSearch("NonExistentKeywordXYZ");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEmpty();
     }
@@ -366,7 +367,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setTitle("Maisonette");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -380,7 +381,7 @@ class ListingFilterSpecificationTest {
         filter.setSearch("   ");
         filter.setTitle("Riviera");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -395,7 +396,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMinPrice(1500);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -411,7 +412,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMaxPrice(450);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -428,7 +429,7 @@ class ListingFilterSpecificationTest {
         filter.setMinPrice(400);
         filter.setMaxPrice(1600);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -446,14 +447,14 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setType(PropertyType.STUDIO);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
                 .containsExactly(listingPanormouStudio.getId());
 
         filter.setType(PropertyType.APARTMENT);
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -471,7 +472,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setMunicipality("athens");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -481,7 +482,7 @@ class ListingFilterSpecificationTest {
                 );
 
         filter.setMunicipality("kifisia");
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -495,7 +496,7 @@ class ListingFilterSpecificationTest {
         // "Fokionos Negri" is in subtitle of Kypseli flat
         filter.setDistrict("fokionos");
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -503,7 +504,7 @@ class ListingFilterSpecificationTest {
 
         // "Poseidonos" is in address of Glyfada penthouse
         filter.setDistrict("poseidonos");
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -519,7 +520,7 @@ class ListingFilterSpecificationTest {
         filter.setMinBedrooms(3);
         filter.setMaxBedrooms(4);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -536,7 +537,7 @@ class ListingFilterSpecificationTest {
         filter.setMinBathrooms(2);
         filter.setMaxBathrooms(3);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -553,7 +554,7 @@ class ListingFilterSpecificationTest {
         filter.setMinYear(2000);
         filter.setMaxYear(2015);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -571,7 +572,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setExternalOnly(true);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -587,7 +588,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setExternalOnly(false);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -614,7 +615,7 @@ class ListingFilterSpecificationTest {
         filter.setUpdatedAfter(LocalDate.now().minusDays(20));
         filter.setUpdatedBefore(LocalDate.now().minusDays(10));
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -625,7 +626,7 @@ class ListingFilterSpecificationTest {
         filter.setUpdatedAfter(LocalDate.now().minusDays(7));
         filter.setUpdatedBefore(LocalDate.now());
 
-        result = listingService.filterListings(filter);
+        result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -654,7 +655,7 @@ class ListingFilterSpecificationTest {
         filter.setMaxYear(2010);
         filter.setExternalOnly(false);
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result)
                 .extracting(Listing::getId)
@@ -668,7 +669,7 @@ class ListingFilterSpecificationTest {
         filter.setSearch("Studio");
         filter.setType(PropertyType.APARTMENT); // Contradicts studio
 
-        List<Listing> result = listingService.filterListings(filter);
+        List<Listing> result = listingService.filterListings(filter, unpaged()).getContent();
 
         assertThat(result).isEmpty();
     }
@@ -722,7 +723,7 @@ class ListingFilterSpecificationTest {
         ListingFilterDTO filter = new ListingFilterDTO();
         filter.setId(listingKypseliFlat.getId());
 
-        assertThat(listingService.filterListings(filter))
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
                 .extracting(Listing::getId)
                 .containsExactly(listingKypseliFlat.getId());
 
@@ -743,6 +744,200 @@ class ListingFilterSpecificationTest {
         filter = new ListingFilterDTO();
         filter.setId(listingPendingApartment.getId());
 
-        assertThat(listingService.filterListings(filter)).isEmpty();
+        assertThat(listingService.filterListings(filter, unpaged()).getContent()).isEmpty();
+    }
+
+    @Test
+    void findApprovedPriceStats_shouldComputeWeightedAverageInputs() {
+        var stats = listingRepository.findApprovedPriceStats();
+
+        assertThat(stats).isNotNull();
+        assertThat(stats.getListingCount()).isEqualTo(4L);
+        double expectedPrice = listingPanormouStudio.getPricePerM2()
+                + listingKifisiaMaisonette.getPricePerM2()
+                + listingKypseliFlat.getPricePerM2()
+                + listingGlyfadaPenthouse.getPricePerM2();
+        double expectedWeighted = (listingPanormouStudio.getPricePerM2() * listingPanormouStudio.getSizeM2())
+                + (listingKifisiaMaisonette.getPricePerM2() * listingKifisiaMaisonette.getSizeM2())
+                + (listingKypseliFlat.getPricePerM2() * listingKypseliFlat.getSizeM2())
+                + (listingGlyfadaPenthouse.getPricePerM2() * listingGlyfadaPenthouse.getSizeM2());
+        double expectedArea = listingPanormouStudio.getSizeM2()
+                + listingKifisiaMaisonette.getSizeM2()
+                + listingKypseliFlat.getSizeM2()
+                + listingGlyfadaPenthouse.getSizeM2();
+
+        assertThat(stats.getTotalPrice().doubleValue()).isEqualTo(expectedPrice);
+        assertThat(stats.getTotalWeighted().doubleValue()).isEqualTo(expectedWeighted);
+        assertThat(stats.getTotalArea().doubleValue()).isEqualTo(expectedArea);
+    }
+
+    @Test
+    @DisplayName("Search treats percent and underscore as literal characters")
+    void filter_Search_EscapesLikeWildcards() {
+        Listing percentLiteral = createListing(
+                "100% Sunny Flat",
+                "Center view",
+                "Contains literal percent",
+                700, 60, PropertyType.APARTMENT,
+                "Wildcard 1, Athens 11111",
+                2, 1, 2015, false, ListingStatus.APPROVED
+        );
+        createListing(
+                "100 Sunny Flat",
+                "Center view",
+                "No percent character",
+                710, 60, PropertyType.APARTMENT,
+                "Wildcard 2, Athens 11111",
+                2, 1, 2015, false, ListingStatus.APPROVED
+        );
+        Listing underscoreLiteral = createListing(
+                "Offer Flat",
+                "Special_offer view",
+                "Contains literal underscore",
+                720, 60, PropertyType.APARTMENT,
+                "Wildcard 3, Athens 11111",
+                2, 1, 2015, false, ListingStatus.APPROVED
+        );
+        createListing(
+                "Offer Flat",
+                "SpecialXoffer view",
+                "No underscore character",
+                730, 60, PropertyType.APARTMENT,
+                "Wildcard 4, Athens 11111",
+                2, 1, 2015, false, ListingStatus.APPROVED
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setSearch("100%");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(percentLiteral.getId());
+
+        filter = new ListingFilterDTO();
+        filter.setSearch("special_offer");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(underscoreLiteral.getId());
+    }
+
+    @Test
+    @DisplayName("Search ignores tokens after the fifth token")
+    void filter_Search_CapsTokenCount() {
+        ListingFilterDTO filter = new ListingFilterDTO();
+        // First 5 tokens match Panormou studio; 6th would exclude it if applied.
+        filter.setSearch("Panormou Panormou Panormou Panormou Panormou NOMATCH");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(listingPanormouStudio.getId());
+    }
+
+    @Test
+    @DisplayName("Search treats backslash as a literal character")
+    void filter_Search_EscapesBackslash() {
+        Listing literal = createListing(
+                "Loft C:\\temp",
+                "Center",
+                "Contains literal backslash",
+                740, 60, PropertyType.LOFT,
+                "Wildcard 5, Athens 11111",
+                1, 1, 2017, false, ListingStatus.APPROVED
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setSearch("C:\\temp");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(literal.getId());
+    }
+
+    @Test
+    @DisplayName("Legacy title search also escapes wildcard characters")
+    void filter_Title_EscapesLikeWildcards() {
+        Listing literal = createListing(
+                "Sale_Deal Loft",
+                "Center",
+                "Legacy title search target",
+                900, 55, PropertyType.LOFT,
+                "Legacy 2, Athens 11112",
+                1, 1, 2018, false, ListingStatus.APPROVED
+        );
+        createListing(
+                "SaleXDeal Loft",
+                "Center",
+                "Should not match escaped underscore",
+                910, 55, PropertyType.LOFT,
+                "Legacy 3, Athens 11112",
+                1, 1, 2018, false, ListingStatus.APPROVED
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setTitle("sale_deal");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(literal.getId());
+    }
+
+    @Test
+    @DisplayName("Municipality and district filters escape LIKE wildcard characters")
+    void filter_MunicipalityAndDistrict_EscapeLikeWildcards() {
+        Listing municipalityLiteral = createListing(
+                "Athens Percent",
+                "Center",
+                "Municipality literal percent",
+                800, 60, PropertyType.APARTMENT,
+                "Main 1, Athens_100% 11113",
+                1, 1, 2010, false, ListingStatus.APPROVED
+        );
+        createListing(
+                "Athens Decoy",
+                "Center",
+                "Municipality wildcard decoy",
+                810, 60, PropertyType.APARTMENT,
+                "Main 1, AthensX100Y 11113",
+                1, 1, 2010, false, ListingStatus.APPROVED
+        );
+        Listing districtLiteral = createListing(
+                "District Literal",
+                "Area_50%",
+                "District literal underscore and percent",
+                820, 60, PropertyType.APARTMENT,
+                "Side 2, Athens 11114",
+                1, 1, 2011, false, ListingStatus.APPROVED
+        );
+        createListing(
+                "District Decoy",
+                "AreaX50Y",
+                "District wildcard decoy",
+                830, 60, PropertyType.APARTMENT,
+                "Side 3, Athens 11114",
+                1, 1, 2011, false, ListingStatus.APPROVED
+        );
+        entityManager.flush();
+        entityManager.clear();
+
+        ListingFilterDTO filter = new ListingFilterDTO();
+        filter.setMunicipality("Athens_100%");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(municipalityLiteral.getId());
+
+        filter = new ListingFilterDTO();
+        filter.setDistrict("Area_50%");
+
+        assertThat(listingService.filterListings(filter, unpaged()).getContent())
+                .extracting(Listing::getId)
+                .containsExactly(districtLiteral.getId());
     }
 }

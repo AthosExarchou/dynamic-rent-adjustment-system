@@ -3,6 +3,7 @@ package gr.hua.dit.dras.controllers.listing;
 /* imports */
 import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.dto.ListingCreateDTO;
+import gr.hua.dit.dras.dto.ListingFilterPageResponse;
 import gr.hua.dit.dras.dto.PriceSuggestionDTO;
 import gr.hua.dit.dras.dto.PriceSuggestionRequestDTO;
 import gr.hua.dit.dras.entities.*;
@@ -10,6 +11,9 @@ import gr.hua.dit.dras.services.domain.*;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +27,8 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("listings")
 public class ListingController {
+
+    private static final Logger log = LoggerFactory.getLogger(ListingController.class);
 
     private final UserService userService;
     private final TenantService tenantService;
@@ -89,9 +95,16 @@ public class ListingController {
     }
 
     @GetMapping("/filter")
-    public ResponseEntity<?> filterListings(@Valid @ModelAttribute ListingFilterDTO filter) {
-        List<Map<String, Object>> res = listingService.filterListings(filter).stream().map(this.listingMapper::map).collect(Collectors.toList());
-        return ResponseEntity.ok(res);
+    public ResponseEntity<ListingFilterPageResponse<Map<String, Object>>> filterListings(
+            @Valid @ModelAttribute ListingFilterDTO filter, Pageable pageable) {
+        var page = listingService.filterListings(filter, pageable);
+        Double avgPricePerM2 = null;
+        try {
+            avgPricePerM2 = listingService.getApprovedAveragePricePerM2();
+        } catch (RuntimeException ex) {
+            log.warn("Failed to compute approved listings average price per m2; returning listings without market average", ex);
+        }
+        return ResponseEntity.ok(ListingFilterPageResponse.from(page, this.listingMapper::map, avgPricePerM2));
     }
 
     /* Owner listings */

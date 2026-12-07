@@ -5,6 +5,9 @@ import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +32,16 @@ public class ListingService {
     private static final Sort LISTING_ORDER = Sort.by(
             Sort.Order.desc("updatedAt"),
             Sort.Order.desc("id")
+    );
+
+    /* Largest page the API will serve. */
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final int DEFAULT_PAGE_SIZE = 20;
+
+    /* Sort fields a client may use. Anything else falls back to LISTING_ORDER. */
+    private static final Set<String> SORTABLE_PROPERTIES = Set.of(
+            "id", "title", "price", "bedrooms", "bathrooms", "floor", "yearBuilt",
+            "propertyType", "status", "createdAt", "updatedAt"
     );
 
     private final ListingRepository listingRepository;
@@ -139,11 +152,33 @@ public class ListingService {
      * Returns approved listings matching the filter for the public marketplace.
      */
     @Transactional(readOnly = true)
-    public List<Listing> filterListings(ListingFilterDTO filter) {
+    public Page<Listing> filterListings(ListingFilterDTO filter, Pageable pageable) {
         Specification<Listing> spec = buildFilterSpecification(filter);
         spec = spec.and((root, query, cb) ->
                 cb.equal(root.get("status"), APPROVED));
-        return listingRepository.findAll(spec, LISTING_ORDER);
+        return findAllPage(spec, pageable);
+    }
+
+    /**
+     * Computes the market average price per square meter across all approved listings.
+     * Uses the same area-weighted formula as the frontend, with a simple mean fallback.
+     */
+    @Transactional(readOnly = true)
+    public Double getApprovedAveragePricePerM2() {
+        ListingRepository.ApprovedPriceStats stats = listingRepository.findApprovedPriceStats();
+        if (stats == null || stats.getListingCount() == null || stats.getListingCount() == 0) {
+            return null;
+        }
+
+        double totalArea = stats.getTotalArea() == null ? 0 : stats.getTotalArea().doubleValue();
+        double totalWeighted = stats.getTotalWeighted() == null ? 0 : stats.getTotalWeighted().doubleValue();
+        double totalPrice = stats.getTotalPrice() == null ? 0 : stats.getTotalPrice().doubleValue();
+        long count = stats.getListingCount();
+
+        if (totalArea > 0) {
+            return totalWeighted / totalArea;
+        }
+        return totalPrice / count;
     }
 
     /**
@@ -177,6 +212,70 @@ public class ListingService {
     }
 
     /**
+     * Runs a specification query as a page. The page number and size are clamped and the
+     * sort is restricted to {@link #SORTABLE_PROPERTIES}.
+     */
+    private Page<Listing> findAllPage(Specification<Listing> spec, Pageable pageable) {
+        Sort sort = sanitizeSort(pageable == null ? Sort.unsorted() : pageable.getSort());
+        if (pageable == null || pageable.isUnpaged()) {
+            return listingRepository.findAll(spec, PageRequest.of(0, MAX_PAGE_SIZE, sort));
+        }
+        int page = Math.max(0, pageable.getPageNumber());
+        int requestedSize = pageable.getPageSize();
+        int size = requestedSize <= 0 ? DEFAULT_PAGE_SIZE : Math.min(requestedSize, MAX_PAGE_SIZE);
+        return listingRepository.findAll(spec, PageRequest.of(page, size, sort));
+    }
+
+    private Sort sanitizeSort(Sort requested) {
+        if (requested == null || requested.isUnsorted()) {
+            return LISTING_ORDER;
+        }
+        List<Sort.Order> allowed = requested.stream()
+                .filter(order -> SORTABLE_PROPERTIES.contains(order.getProperty()))
+                .collect(Collectors.toList());
+        if (allowed.isEmpty()) {
+            return LISTING_ORDER;
+        }
+        boolean hasId = allowed.stream().anyMatch(order -> "id".equals(order.getProperty()));
+        if (!hasId) {
+            allowed.add(Sort.Order.desc("id"));
+        }
+        return Sort.by(allowed);
+    }
+
+    private static final int MAX_SEARCH_TOKENS = 5;
+
+    private Specification<Listing> applySearchTokens(Specification<Listing> spec, String value, boolean includeDescription) {
+        String[] tokens = value.trim().toLowerCase().split("\\s+");
+        int count = 0;
+        for (String token : tokens) {
+            if (token.isEmpty()) {
+                continue;
+            }
+            if (count >= MAX_SEARCH_TOKENS) {
+                break;
+            }
+            String pattern = "%" + escapeLike(token) + "%";
+            spec = spec.and((root, query, cb) -> {
+                var titleLike = cb.like(cb.lower(root.get("title")), pattern, '\\');
+                var subtitleLike = cb.and(cb.isNotNull(root.get("subtitle")), cb.like(cb.lower(root.get("subtitle")), pattern, '\\'));
+                var addressLike = cb.and(cb.isNotNull(root.get("address")), cb.like(cb.lower(root.get("address")), pattern, '\\'));
+                if (includeDescription) {
+                    var descriptionLike = cb.and(cb.isNotNull(root.get("description")), cb.like(cb.lower(root.get("description")), pattern, '\\'));
+                    return cb.or(titleLike, subtitleLike, addressLike, descriptionLike);
+                }
+                return cb.or(titleLike, subtitleLike, addressLike);
+            });
+            count++;
+        }
+        return spec;
+    }
+
+    private static String escapeLike(String token) {
+        return token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
      * Builds the criteria shared by public listings, owner listings, and pending approvals.
      */
     private Specification<Listing> buildFilterSpecification(ListingFilterDTO filter) {
@@ -193,31 +292,10 @@ public class ListingService {
 
         /* Keyword search matching title, subtitle, address, or description */
         if (hasText(filter.getSearch())) {
-            String[] tokens = filter.getSearch().trim().toLowerCase().split("\\s+");
-            for (String token : tokens) {
-                if (!token.isEmpty()) {
-                    String pattern = "%" + token + "%";
-                    spec = spec.and((root, query, cb) -> cb.or(
-                            cb.like(cb.lower(root.get("title")), pattern),
-                            cb.and(cb.isNotNull(root.get("subtitle")), cb.like(cb.lower(root.get("subtitle")), pattern)),
-                            cb.and(cb.isNotNull(root.get("address")), cb.like(cb.lower(root.get("address")), pattern)),
-                            cb.and(cb.isNotNull(root.get("description")), cb.like(cb.lower(root.get("description")), pattern))
-                    ));
-                }
-            }
+            spec = applySearchTokens(spec, filter.getSearch(), true);
         } else if (hasText(filter.getTitle())) {
             /* Case-insensitive partial match on title, subtitle, or address */
-            String[] tokens = filter.getTitle().trim().toLowerCase().split("\\s+");
-            for (String token : tokens) {
-                if (!token.isEmpty()) {
-                    String pattern = "%" + token + "%";
-                    spec = spec.and((root, query, cb) -> cb.or(
-                            cb.like(cb.lower(root.get("title")), pattern),
-                            cb.and(cb.isNotNull(root.get("subtitle")), cb.like(cb.lower(root.get("subtitle")), pattern)),
-                            cb.and(cb.isNotNull(root.get("address")), cb.like(cb.lower(root.get("address")), pattern))
-                    ));
-                }
-            }
+            spec = applySearchTokens(spec, filter.getTitle(), false);
         }
 
         /* Price range filters */
@@ -241,17 +319,17 @@ public class ListingService {
 
         /* Case-insensitive partial match on address (municipality) */
         if (hasText(filter.getMunicipality())) {
+            String term = "%" + escapeLike(filter.getMunicipality().trim().toLowerCase()) + "%";
             spec = spec.and((root, query, cb) ->
-                    cb.like(cb.lower(root.get("address")),
-                            "%" + filter.getMunicipality().trim().toLowerCase() + "%"));
+                    cb.like(cb.lower(root.get("address")), term, '\\'));
         }
 
         /* Case-insensitive partial match on district (address or subtitle) */
         if (hasText(filter.getDistrict())) {
-            String term = "%" + filter.getDistrict().trim().toLowerCase() + "%";
+            String term = "%" + escapeLike(filter.getDistrict().trim().toLowerCase()) + "%";
             spec = spec.and((root, query, cb) -> cb.or(
-                    cb.like(cb.lower(root.get("address")), term),
-                    cb.and(cb.isNotNull(root.get("subtitle")), cb.like(cb.lower(root.get("subtitle")), term))
+                    cb.like(cb.lower(root.get("address")), term, '\\'),
+                    cb.and(cb.isNotNull(root.get("subtitle")), cb.like(cb.lower(root.get("subtitle")), term, '\\'))
             ));
         }
 
