@@ -300,7 +300,7 @@ export default function MyApplications() {
                     <Link
                       to={`/listings/${rentingListing.listingId}`}
                       state={{ from: pageFrom }}
-                      className={`${styles.btn} ${styles.btnOutlineSecondary}`}
+                      className={`${styles.btn} ${styles.btnOutlinePrimary}`}
                     >
                       View Property
                     </Link>
@@ -364,7 +364,7 @@ export default function MyApplications() {
                               <Link
                                 to={`/listings/${app.listingId}`}
                                 state={{ from: pageFrom }}
-                                className={`${styles.btn} ${styles.btnOutlineSecondary}`}
+                                className={`${styles.btn} ${styles.btnOutlinePrimary}`}
                               >
                                 View Property
                               </Link>

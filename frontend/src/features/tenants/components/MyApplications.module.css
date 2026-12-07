@@ -329,6 +329,17 @@
   color: #fff;
 }
 
+.btnOutlinePrimary {
+  border-color: var(--color-primary-600);
+  color: var(--color-primary-600);
+  background: transparent;
+}
+
+.btnOutlinePrimary:hover {
+  background-color: var(--color-primary-600);
+  color: #fff;
+}
+
 .btnOutlineSecondary {
   border-color: #6c757d;
   color: #6c757d;
