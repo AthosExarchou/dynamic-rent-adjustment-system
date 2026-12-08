@@ -86,9 +86,14 @@
 .bar3 { width: 50%; }
 
 .mobileToggle:hover .togglerBar {
-  background-color: #a855f7;
-  box-shadow: 0 0 4px rgba(168, 85, 247, 0.5);
+  background-color: #3b82f6;
+  box-shadow: 0 0 4px rgba(59, 130, 246, 0.5);
   transform: scaleX(1.1);
+}
+
+[data-theme="dark"] .mobileToggle:hover .togglerBar {
+  background-color: #60a5fa;
+  box-shadow: 0 0 4px rgba(96, 165, 250, 0.5);
 }
 
 .mobileToggle[aria-expanded="true"] .bar1 {
