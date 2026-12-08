@@ -38,7 +38,6 @@ export default function Sidebar({ isOpen, onClose }) {
 
   const handleMobileClear = () => {
     setMobileSearch('');
-    onClose();
     if (location.pathname === '/listings') {
       navigate('/listings');
     }
@@ -61,7 +60,13 @@ export default function Sidebar({ isOpen, onClose }) {
           {/* Mobile Search Bar */}
           <form className={styles.mobileSearchForm} onSubmit={handleMobileSearch} role="search">
             <div className={styles.mobileSearchContainer}>
-              <Search size={16} className={styles.mobileSearchIcon} />
+              <button
+                type="submit"
+                className={styles.mobileSearchIconBtn}
+                aria-label="Search"
+              >
+                <Search size={16} className={styles.mobileSearchIcon} />
+              </button>
               <input
                 type="text"
                 placeholder="Search listings..."
