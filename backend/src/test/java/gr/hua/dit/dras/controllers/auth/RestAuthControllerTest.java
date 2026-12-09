@@ -21,6 +21,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -65,6 +66,9 @@ class RestAuthControllerTest {
 
     @MockitoBean
     private BCryptPasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private SessionRegistry sessionRegistry;
 
     @Test
     @DisplayName("Login with valid credentials returns 200 OK and UserDTO")
@@ -169,16 +173,15 @@ class RestAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("active@example.com"))
-                .andExpect(jsonPath("$.message").value("A 6-digit confirmation code has been sent to your email address."));
+                .andExpect(jsonPath("$.message").value("If an account with that email exists, a 6-digit confirmation code has been sent."));
 
         verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
         verify(emailService).sendPasswordResetCodeEmail(eq("active@example.com"), eq(user), anyString());
     }
 
     @Test
-    @DisplayName("Forgot password with non-existent email returns 404 Not Found")
-    void forgotPassword_NonExistentEmail_ReturnsNotFound() throws Exception {
+    @DisplayName("Forgot password with non-existent email returns generic success to prevent enumeration")
+    void forgotPassword_NonExistentEmail_ReturnsGenericSuccess() throws Exception {
         when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
 
         String payload = """
@@ -190,8 +193,8 @@ class RestAuthControllerTest {
         mockMvc.perform(post("/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("No active account found with this email address."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("If an account with that email exists, a 6-digit confirmation code has been sent."));
     }
 
     @Test
@@ -271,7 +274,7 @@ class RestAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Invalid confirmation code."));
+                .andExpect(jsonPath("$.error").value("Invalid or expired confirmation code."));
     }
 
     @Test
@@ -298,8 +301,7 @@ class RestAuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value(
-                        "Confirmation code has expired. Please request a new one."));
+                .andExpect(jsonPath("$.error").value("Invalid or expired confirmation code."));
     }
 
     @Test
@@ -391,8 +393,8 @@ class RestAuthControllerTest {
     }
 
     @Test
-    @DisplayName("Forgot password for ADMIN account returns 403 Forbidden")
-    void forgotPassword_AdminAccount_ReturnsForbidden() throws Exception {
+    @DisplayName("Forgot password for ADMIN account returns generic success to prevent enumeration")
+    void forgotPassword_AdminAccount_ReturnsGenericSuccess() throws Exception {
         User adminUser = new User();
         adminUser.setUsername("admin");
         adminUser.setEmail("admin@gmail.com");
@@ -409,14 +411,13 @@ class RestAuthControllerTest {
         mockMvc.perform(post("/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value(
-                        "Password recovery is disabled for administrator accounts. Please use server console access."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("If an account with that email exists, a 6-digit confirmation code has been sent."));
     }
 
     @Test
-    @DisplayName("Forgot password for system external user returns 404 Not Found")
-    void forgotPassword_SystemAccount_ReturnsNotFound() throws Exception {
+    @DisplayName("Forgot password for system external user returns generic success to prevent enumeration")
+    void forgotPassword_SystemAccount_ReturnsGenericSuccess() throws Exception {
         User systemUser = new User();
         systemUser.setUsername("external-system");
         systemUser.setEmail("system@external.local");
@@ -435,13 +436,13 @@ class RestAuthControllerTest {
         mockMvc.perform(post("/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("No active account found with this email address."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("If an account with that email exists, a 6-digit confirmation code has been sent."));
     }
 
     @Test
-    @DisplayName("Reset password for ADMIN account returns 403 Forbidden")
-    void resetPassword_AdminAccount_ReturnsForbidden() throws Exception {
+    @DisplayName("Reset password for ADMIN account returns generic invalid code response")
+    void resetPassword_AdminAccount_ReturnsGenericError() throws Exception {
         User adminUser = new User();
         adminUser.setUsername("admin");
         adminUser.setEmail("admin@gmail.com");
@@ -461,14 +462,13 @@ class RestAuthControllerTest {
         mockMvc.perform(post("/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.error").value(
-                        "Password recovery is disabled for administrator accounts. Please use server console access."));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Invalid or expired confirmation code."));
     }
 
     @Test
-    @DisplayName("Reset password for system external user returns 404 Not Found")
-    void resetPassword_SystemAccount_ReturnsNotFound() throws Exception {
+    @DisplayName("Reset password for system external user returns generic invalid code response")
+    void resetPassword_SystemAccount_ReturnsGenericError() throws Exception {
         User systemUser = new User();
         systemUser.setUsername("external-system");
         systemUser.setEmail("system@external.local");
@@ -490,7 +490,7 @@ class RestAuthControllerTest {
         mockMvc.perform(post("/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.error").value("No active account found with this email address."));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Invalid or expired confirmation code."));
     }
 }

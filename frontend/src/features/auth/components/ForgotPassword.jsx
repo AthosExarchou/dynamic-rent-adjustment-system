@@ -32,13 +32,13 @@ export default function ForgotPassword() {
     setError('');
 
     try {
-      await apiClient('/auth/forgot-password', {
+      const data = await apiClient('/auth/forgot-password', {
         method: 'POST',
         body: { email: cleanEmail }
       });
 
       setStep(2);
-      toast.success('Confirmation code sent to your email.');
+      toast.success(data?.message || 'If an account with that email exists, a confirmation code has been sent.');
     } catch (err) {
       const errorMsg = err.message || 'Unable to send confirmation code. Please check your email and try again.';
       setError(errorMsg);
@@ -55,11 +55,11 @@ export default function ForgotPassword() {
     setError('');
 
     try {
-      await apiClient('/auth/forgot-password', {
+      const data = await apiClient('/auth/forgot-password', {
         method: 'POST',
         body: { email: cleanEmail }
       });
-      toast.success('A fresh confirmation code was sent to your email.');
+      toast.success(data?.message || 'If an account with that email exists, a confirmation code has been sent.');
     } catch (err) {
       setError(err.message || 'Failed to resend confirmation code.');
     } finally {
@@ -125,8 +125,8 @@ export default function ForgotPassword() {
             {step === 3 ? 'Password Updated' : 'Reset Password'}
           </h4>
           <p className={styles.subtext}>
-            {step === 1 && 'Enter your registered email to receive a 6-digit confirmation code.'}
-            {step === 2 && `Enter the 6-digit code sent to ${email} and choose a new password.`}
+            {step === 1 && 'Enter your email address to receive a 6-digit confirmation code.'}
+            {step === 2 && `If an account exists for ${email}, a confirmation code was sent. Enter the code and choose a new password.`}
             {step === 3 && 'Your account password has been updated successfully.'}
           </p>
         </div>
