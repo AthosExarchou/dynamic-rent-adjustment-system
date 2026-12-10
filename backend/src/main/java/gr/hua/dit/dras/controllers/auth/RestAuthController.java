@@ -256,12 +256,13 @@ public class RestAuthController {
         String ip = clientIp(request);
 
         // Always return the same success response to avoid account enumeration.
-        // Rate limits are applied silently.
+        // Rate limits are applied silently to the client.
         boolean emailLimited = isRateLimited(forgotByEmail, rateLimitEmailKey, MAX_FORGOT_PER_EMAIL, FORGOT_WINDOW_MS);
         boolean ipLimited = isRateLimited(forgotByIp, ip, MAX_FORGOT_PER_IP, FORGOT_WINDOW_MS);
         recordAttempt(forgotByEmail, rateLimitEmailKey, FORGOT_WINDOW_MS);
         recordAttempt(forgotByIp, ip, FORGOT_WINDOW_MS);
         if (emailLimited || ipLimited) {
+            log.warn("Forgot-password request rate-limited (emailLimit={}, ipLimit={})", emailLimited, ipLimited);
             return ResponseEntity.ok(Map.of("message", GENERIC_FORGOT_MESSAGE));
         }
 
