@@ -12,6 +12,7 @@ import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.repositories.RoleRepository;
 import gr.hua.dit.dras.services.application.UserApplicationService;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
 import gr.hua.dit.dras.services.domain.UserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -20,9 +21,7 @@ import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
@@ -150,6 +149,9 @@ public class UserController {
             );
         }
 
+        User targetUserBeforeEdit = userService.getUser(targetUserId);
+        String previousEmail = targetUserBeforeEdit != null ? targetUserBeforeEdit.getEmail() : null;
+
         boolean changesMade = userApplicationService.editUser(targetUserId, request);
 
         boolean isAdmin = isAdminEarly;
@@ -163,22 +165,11 @@ public class UserController {
             );
         } else if (isAdmin && !isSelfEdit) {
             User targetUser = userService.getUser(targetUserId);
-            for (Object principal : sessionRegistry.getAllPrincipals()) {
-                if (principal instanceof UserDetails) {
-                    UserDetails userDetails = (UserDetails) principal;
-                    if (userDetails.getUsername().equals(targetUser.getEmail())) {
-                        for (SessionInformation info : sessionRegistry.getAllSessions(principal, false)) {
-                            info.expireNow();
-                        }
-                    }
-                } else if (principal instanceof String) {
-                    if (principal.equals(targetUser.getEmail())) {
-                        for (SessionInformation info : sessionRegistry.getAllSessions(principal, false)) {
-                            info.expireNow();
-                        }
-                    }
-                }
-            }
+            /* After an email change, expire the session via the previous email. */
+            String emailToExpire = (previousEmail != null && !previousEmail.isBlank())
+                    ? previousEmail
+                    : (targetUser != null ? targetUser.getEmail() : null);
+            SessionInvalidator.expireAll(sessionRegistry, emailToExpire);
             return ResponseEntity.ok(
                     java.util.Map.of("message", "User details updated, user must log in again.")
             );
