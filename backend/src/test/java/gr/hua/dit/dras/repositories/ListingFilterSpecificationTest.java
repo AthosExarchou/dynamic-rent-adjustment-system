@@ -834,11 +834,16 @@ class ListingFilterSpecificationTest {
     }
 
     @Test
-    @DisplayName("Search ignores tokens after the fifth token")
+    @DisplayName("Search ignores tokens after the tenth token")
     void filter_Search_CapsTokenCount() {
         ListingFilterDTO filter = new ListingFilterDTO();
-        // First 5 tokens match Panormou studio; 6th would exclude it if applied.
-        filter.setSearch("Panormou Panormou Panormou Panormou Panormou NOMATCH");
+        // First 10 tokens match Panormou studio
+        StringBuilder tokens = new StringBuilder();
+        for (int i = 0; i < 10; i++) {
+            tokens.append("Panormou").append(" ");
+        }
+        tokens.append("NOMATCH");
+        filter.setSearch(tokens.toString());
 
         assertThat(listingService.filterListings(filter, unpaged()).getContent())
                 .extracting(Listing::getId)
