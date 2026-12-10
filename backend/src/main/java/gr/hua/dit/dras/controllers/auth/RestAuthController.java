@@ -7,6 +7,7 @@ import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +17,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -149,24 +149,7 @@ public class RestAuthController {
     }
 
     private void invalidateUserSessions(String email) {
-        if (email == null || email.isBlank()) {
-            return;
-        }
-        for (Object principal : sessionRegistry.getAllPrincipals()) {
-            String principalName;
-            if (principal instanceof UserDetails details) {
-                principalName = details.getUsername();
-            } else if (principal instanceof String s) {
-                principalName = s;
-            } else {
-                principalName = String.valueOf(principal);
-            }
-            if (email.equalsIgnoreCase(principalName)) {
-                for (var session : sessionRegistry.getAllSessions(principal, false)) {
-                    session.expireNow();
-                }
-            }
-        }
+        SessionInvalidator.expireAll(sessionRegistry, email);
     }
 
     @PostMapping("/login")
