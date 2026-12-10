@@ -311,7 +311,7 @@
 
 .themeToggle:hover {
   background-color: var(--background-default);
-  color: var(--color-primary-600);
+  color: #3b82f6;
 }
 
 /* Dropdown */
