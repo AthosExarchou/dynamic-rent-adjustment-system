@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -97,6 +98,7 @@ class AdminSystemControllerTest {
     @WithMockUser(authorities = {"ADMIN"})
     void testReloadForecast_Admin() throws Exception {
         mockMvc.perform(post("/api/admin/system/reload-forecast")
+                        .with(csrf())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalListings").value(30));
@@ -109,6 +111,7 @@ class AdminSystemControllerTest {
     @WithMockUser(authorities = {"USER"})
     void testReloadForecast_NonAdmin() throws Exception {
         mockMvc.perform(post("/api/admin/system/reload-forecast")
+                        .with(csrf())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
     }
@@ -121,6 +124,7 @@ class AdminSystemControllerTest {
                 .thenReturn(new ExternalCleanupResult(3, 0, true, 30, 5L, true));
 
         mockMvc.perform(post("/api/admin/system/cleanup-external-listings")
+                        .with(csrf())
                         .param("graceDays", "30")
                         .param("dryRun", "true")
                         .accept(MediaType.APPLICATION_JSON))
@@ -139,6 +143,7 @@ class AdminSystemControllerTest {
                 .thenThrow(new IllegalArgumentException("graceDays must be greater than zero"));
 
         mockMvc.perform(post("/api/admin/system/cleanup-external-listings")
+                        .with(csrf())
                         .param("graceDays", "0")
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
@@ -152,6 +157,7 @@ class AdminSystemControllerTest {
     @WithMockUser(authorities = {"USER"})
     void testCleanupExternalListings_NonAdmin() throws Exception {
         mockMvc.perform(post("/api/admin/system/cleanup-external-listings")
+                        .with(csrf())
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
     }

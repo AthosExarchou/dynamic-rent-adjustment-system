@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -111,7 +112,8 @@ class FavouriteControllerTest {
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(testUser));
         when(favouriteService.addFavourite(1, 10)).thenReturn(true);
 
-        mockMvc.perform(post("/favourites/10"))
+        mockMvc.perform(post("/favourites/10")
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.favourited").value(true))
@@ -127,7 +129,8 @@ class FavouriteControllerTest {
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(testUser));
         when(favouriteService.removeFavourite(1, 10)).thenReturn(true);
 
-        mockMvc.perform(delete("/favourites/10"))
+        mockMvc.perform(delete("/favourites/10")
+                        .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.favourited").value(false))
@@ -144,6 +147,7 @@ class FavouriteControllerTest {
         when(favouriteService.syncFavourites(1, List.of(10, 20))).thenReturn(Set.of(10, 20));
 
         mockMvc.perform(post("/favourites/sync")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"listingIds\": [10, 20]}"))
                 .andExpect(status().isOk())

@@ -22,6 +22,7 @@ import java.util.Optional;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -112,7 +113,8 @@ class NotificationControllerTest {
         ReflectionTestUtils.setField(user, "id", 42);
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
 
-        mockMvc.perform(put("/notifications/5/read"))
+        mockMvc.perform(put("/notifications/5/read")
+                        .with(csrf()))
                 .andExpect(status().isOk());
 
         verify(notificationService).markAsRead(5, 42);
@@ -126,7 +128,8 @@ class NotificationControllerTest {
         ReflectionTestUtils.setField(user, "id", 42);
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
 
-        mockMvc.perform(put("/notifications/read-all"))
+        mockMvc.perform(put("/notifications/read-all")
+                        .with(csrf()))
                 .andExpect(status().isOk());
 
         verify(notificationService).markAllAsRead(42);
@@ -141,7 +144,8 @@ class NotificationControllerTest {
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
         when(notificationService.deleteNotification(5, 42)).thenReturn(true);
 
-        mockMvc.perform(delete("/notifications/5"))
+        mockMvc.perform(delete("/notifications/5")
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
 
         verify(notificationService).deleteNotification(5, 42);
@@ -156,7 +160,8 @@ class NotificationControllerTest {
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
         when(notificationService.deleteNotification(999, 42)).thenReturn(false);
 
-        mockMvc.perform(delete("/notifications/999"))
+        mockMvc.perform(delete("/notifications/999")
+                        .with(csrf()))
                 .andExpect(status().isNotFound());
 
         verify(notificationService).deleteNotification(999, 42);
@@ -170,7 +175,8 @@ class NotificationControllerTest {
         ReflectionTestUtils.setField(user, "id", 42);
         when(userRepository.findByEmail("user@test.com")).thenReturn(Optional.of(user));
 
-        mockMvc.perform(delete("/notifications"))
+        mockMvc.perform(delete("/notifications")
+                        .with(csrf()))
                 .andExpect(status().isNoContent());
 
         verify(notificationService).deleteAllNotifications(42);
@@ -179,7 +185,8 @@ class NotificationControllerTest {
     @Test
     @DisplayName("Unauthenticated request to delete notification redirects to login")
     void deleteNotification_Unauthenticated_RedirectsToLogin() throws Exception {
-        mockMvc.perform(delete("/notifications/5"))
+        mockMvc.perform(delete("/notifications/5")
+                        .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("http://localhost/login"));
 

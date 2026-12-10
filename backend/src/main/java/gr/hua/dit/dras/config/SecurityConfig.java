@@ -131,7 +131,7 @@ public class SecurityConfig {
 
                         csrf.csrfTokenRepository(tokenRepository)
                             .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                            .ignoringRequestMatchers("/auth/login", "/auth/logout", "/auth/forgot-password", "/auth/reset-password", "/notifications/**", "/favourites/**", "/saveUser", "/admin/system/**", "/api/admin/system/**")
+                            .ignoringRequestMatchers("/auth/login", "/auth/logout", "/auth/forgot-password", "/auth/reset-password")
                             .ignoringRequestMatchers(scraperCsrfExempt);
                 })
                 .addFilterAfter(new OncePerRequestFilter() {
