@@ -32,9 +32,10 @@ public class RestExceptionHandler {
      */
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     public ResponseEntity<Map<String, String>> handleBadRequest(RuntimeException ex) {
+        String message = ex.getMessage() != null ? ex.getMessage() : "Bad request";
         return ResponseEntity
                 .badRequest()
-                .body(Map.of("error", ex.getMessage()));
+                .body(Map.of("error", message));
     }
 
     /**
