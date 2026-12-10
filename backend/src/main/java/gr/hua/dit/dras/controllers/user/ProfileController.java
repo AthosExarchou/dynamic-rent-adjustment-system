@@ -3,12 +3,15 @@ package gr.hua.dit.dras.controllers.user;
 /* imports */
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.services.domain.UserService;
+import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
@@ -18,10 +21,12 @@ public class ProfileController {
 
     private final UserService userService;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final SessionRegistry sessionRegistry;
 
-    public ProfileController(UserService userService, BCryptPasswordEncoder passwordEncoder) {
+    public ProfileController(UserService userService, BCryptPasswordEncoder passwordEncoder, SessionRegistry sessionRegistry) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
+        this.sessionRegistry = sessionRegistry;
     }
 
     /* Process password change */
@@ -31,7 +36,8 @@ public class ProfileController {
             @PathVariable Integer id,
             @RequestParam String oldPassword,
             @RequestParam String newPassword,
-            @RequestParam String confirmPassword
+            @RequestParam String confirmPassword,
+            HttpSession session
     ) {
         validateProfileOwnership(id);
         User user = userService.getUser(id);
@@ -61,6 +67,9 @@ public class ProfileController {
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setPasswordChangedAt(java.time.LocalDateTime.now());
         userService.updateUser(user);
+
+        /* Log out all other sessions that still hold the old password. */
+        SessionInvalidator.expireAllExcept(sessionRegistry, user.getEmail(), session.getId());
 
         return ResponseEntity.ok().build();
     }
