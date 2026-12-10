@@ -386,8 +386,10 @@ export default function MainLayout() {
                     onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                     aria-expanded={isDropdownOpen}
                     aria-haspopup="true"
+                    aria-label="Account menu"
                   >
-                    {isAuthenticated ? <UserAvatar user={user} size={22} /> : <UserCircle size={18} />} Account
+                    {isAuthenticated ? <UserAvatar user={user} size={22} /> : <UserCircle size={18} />}
+                    <span className={styles.accountLabel}>Account</span>
                   </button>
 
                   {isDropdownOpen && (

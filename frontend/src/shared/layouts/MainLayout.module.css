@@ -338,6 +338,10 @@
   color: #fff;
 }
 
+.accountLabel {
+  display: inline;
+}
+
 .dropdownMenu {
   position: absolute;
   top: 100%;
@@ -714,7 +718,27 @@
   .navActions {
     width: auto;
     padding: 0;
-    gap: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .accountLabel {
+    display: none;
+  }
+
+  .dropdownToggle {
+    padding: 0.5rem;
+    gap: 0;
+    border: none;
+    border-radius: 50%;
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+    color: var(--text-secondary);
+  }
+
+  .dropdownToggle:hover {
+    background-color: var(--background-default);
+    color: #3b82f6;
   }
 
   .footerGrid {
