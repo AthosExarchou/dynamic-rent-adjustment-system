@@ -314,7 +314,7 @@ class ListingApplicationServiceTest {
         Listing newListing = new Listing();
         newListing.setTitle("New Property");
 
-        listingApplicationService.createListing(newListing, null, null, null, null, mockSession);
+        listingApplicationService.createListing(newListing, null, null, null, mockSession);
 
         verify(mockSession, never()).invalidate();
         verify(listingService).saveListing(newListing);
@@ -484,7 +484,7 @@ class ListingApplicationServiceTest {
         Listing newListing = new Listing();
 
         assertThatThrownBy(() -> listingApplicationService
-                .createListing(newListing, null, null, null, null, null))
+                .createListing(newListing, null, null, null, null))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessageContaining("Administrators are not permitted to create listings");
 

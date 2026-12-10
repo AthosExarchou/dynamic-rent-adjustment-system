@@ -157,7 +157,6 @@ public class ListingController {
     @PostMapping("/new")
     public ResponseEntity<?> saveListing(@Valid @ModelAttribute ListingCreateDTO listingDTO,
                               BindingResult bindingResult,
-                              @RequestParam(value = "owner_id", required = false) Integer ownerId,
                               @RequestParam(value = "firstName", required = false) String firstName,
                               @RequestParam(value = "lastName", required = false) String lastName,
                               @RequestParam(value = "phoneNumber", required = false) String phoneNumber,
@@ -197,7 +196,7 @@ public class ListingController {
         listingDTO.setImages(combinedImages);
 
         listingApplicationService.createListing(
-                listing, ownerId, firstName, lastName, phoneNumber, session
+                listing, firstName, lastName, phoneNumber, session
         );
         return ResponseEntity.ok().build();
     }

@@ -109,7 +109,6 @@ public class ListingApplicationService {
     /* Create Listing*/
     public void createListing(
             Listing listing,
-            Integer ownerId,
             String firstName,
             String lastName,
             String phoneNumber,
@@ -146,11 +145,8 @@ public class ListingApplicationService {
             }
 
         } else {
-            if (ownerId == null) {
-                owner = ownerService.getOwner(null);
-            } else {
-                owner = ownerService.getOwner(ownerId);
-            }
+            /* Ownership always comes from the authenticated user. */
+            owner = ownerService.getOwner(null);
             if (owner == null) {
                 throw new IllegalStateException("Owner not found.");
             }
