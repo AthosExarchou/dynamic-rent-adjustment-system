@@ -20,6 +20,8 @@ app:
     initial-password: ${ADMIN_INITIAL_PASSWORD:}
   scraper:
     api-key: ${SCRAPER_API_KEY:}
+  cookie:
+    secure: ${APP_COOKIE_SECURE:false}
   cleanup:
     grace-days: ${CLEANUP_GRACE_DAYS:30}
     batch-size: ${CLEANUP_BATCH_SIZE:200}
@@ -115,3 +117,12 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: ${APP_COOKIE_SECURE:false}
+        same-site: lax
+        http-only: true

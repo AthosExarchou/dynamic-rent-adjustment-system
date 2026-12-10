@@ -26,6 +26,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -69,9 +70,15 @@ public class SecurityConfig {
     }
 
     @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            LoginSuccessHandler successHandler,
-                                           @Value("${app.scraper.api-key:}") String scraperApiKey) throws Exception {
+                                           @Value("${app.scraper.api-key:}") String scraperApiKey,
+                                           @Value("${app.cookie.secure:false}") boolean secureCookies) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
@@ -112,6 +119,7 @@ public class SecurityConfig {
                         CookieCsrfTokenRepository tokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
                         tokenRepository.setCookiePath("/");
                         tokenRepository.setCookieName("XSRF-TOKEN-DRAS");
+                        tokenRepository.setCookieCustomizer(cookie -> cookie.sameSite("Lax").secure(secureCookies));
 
                         /* CSRF is only waived for scraper requests that present the API key header.
                            Browser sessions keep standard CSRF protection. */
