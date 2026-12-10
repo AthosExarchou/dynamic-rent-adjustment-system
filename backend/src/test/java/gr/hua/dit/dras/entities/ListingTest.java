@@ -133,6 +133,7 @@ class ListingTest {
 
     @Test
     void testRentTo() {
+        listing.setStatus(ListingStatus.APPROVED);
         listing.addApplicant(tenant1);
         listing.addApplicant(tenant2);
 
@@ -151,11 +152,22 @@ class ListingTest {
 
     @Test
     void testRentToThrowsWhenTenantDidNotApply() {
+        listing.setStatus(ListingStatus.APPROVED);
+        assertThrows(IllegalStateException.class, () -> listing.rentTo(tenant1));
+    }
+
+    @Test
+    @DisplayName("Should reject renting a listing that is not approved")
+    void testRentToThrowsWhenNotApproved() {
+        listing.setStatus(ListingStatus.PENDING);
+        listing.addApplicant(tenant1);
+
         assertThrows(IllegalStateException.class, () -> listing.rentTo(tenant1));
     }
 
     @Test
     void testRentToThrowsWhenAlreadyRented() {
+        listing.setStatus(ListingStatus.APPROVED);
         listing.addApplicant(tenant1);
         listing.setTenant(new Tenant());
 
@@ -193,6 +205,7 @@ class ListingTest {
     @Test
     @DisplayName("Should set tenant's rental status to RENTING when rented")
     void testRentToSetsRentalStatus() {
+        listing.setStatus(ListingStatus.APPROVED);
         listing.addApplicant(tenant1);
 
         listing.rentTo(tenant1);

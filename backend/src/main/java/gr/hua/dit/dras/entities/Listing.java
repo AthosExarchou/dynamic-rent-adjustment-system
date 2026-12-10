@@ -524,6 +524,10 @@ public class Listing {
      */
     public List<Tenant> rentTo(Tenant winningTenant) {
 
+        if (this.status != ListingStatus.APPROVED) {
+            throw new IllegalStateException("Only approved listings can be rented");
+        }
+
         if (!hasApplicant(winningTenant)) {
             throw new IllegalStateException("Tenant did not apply");
         }
