@@ -3,6 +3,7 @@ package gr.hua.dit.dras.services.domain;
 /* imports */
 import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,10 +46,12 @@ class FavouriteServiceTest {
         listing1 = new Listing();
         ReflectionTestUtils.setField(listing1, "id", 10);
         listing1.setTitle("Apartment in Athens Center");
+        listing1.setStatus(ListingStatus.APPROVED);
 
         listing2 = new Listing();
         ReflectionTestUtils.setField(listing2, "id", 20);
         listing2.setTitle("Modern Studio in Koukaki");
+        listing2.setStatus(ListingStatus.APPROVED);
     }
 
     @Test
@@ -84,6 +87,19 @@ class FavouriteServiceTest {
         assertThatThrownBy(() -> favouriteService.addFavourite(1, 999))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Listing not found");
+    }
+
+    @Test
+    @DisplayName("addFavourite: rejects non-approved listing")
+    void testAddFavouriteRejectsNonApproved() {
+        listing1.setStatus(ListingStatus.PENDING);
+        when(userRepository.findById(1)).thenReturn(Optional.of(testUser));
+        when(listingRepository.findById(10)).thenReturn(Optional.of(listing1));
+
+        assertThatThrownBy(() -> favouriteService.addFavourite(1, 10))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only approved listings can be added to favourites");
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -134,6 +150,21 @@ class FavouriteServiceTest {
     }
 
     @Test
+    @DisplayName("getFavouriteListings: hides non-approved listings")
+    void testGetFavouriteListingsHidesNonApproved() {
+        listing2.setStatus(ListingStatus.REJECTED);
+        testUser.getFavouriteListings().add(listing1);
+        testUser.getFavouriteListings().add(listing2);
+
+        when(userRepository.findById(1)).thenReturn(Optional.of(testUser));
+
+        List<Listing> favourites = favouriteService.getFavouriteListings(1);
+
+        assertThat(favourites).hasSize(1);
+        assertThat(favourites.get(0).getId()).isEqualTo(10);
+    }
+
+    @Test
     @DisplayName("getFavouriteListingIds: returns set of listing IDs")
     void testGetFavouriteListingIds() {
         testUser.getFavouriteListings().add(listing1);
@@ -168,5 +199,19 @@ class FavouriteServiceTest {
         assertThat(syncedIds).containsExactlyInAnyOrder(10, 20);
         assertThat(testUser.getFavouriteListings()).contains(listing1, listing2);
         verify(userRepository, times(1)).save(testUser);
+    }
+
+    @Test
+    @DisplayName("syncFavourites: ignores non-approved listings")
+    void testSyncFavouritesIgnoresNonApproved() {
+        listing2.setStatus(ListingStatus.PENDING);
+        when(userRepository.findById(1)).thenReturn(Optional.of(testUser));
+        when(listingRepository.findAllById(List.of(10, 20))).thenReturn(List.of(listing1, listing2));
+
+        Set<Integer> syncedIds = favouriteService.syncFavourites(1, List.of(10, 20));
+
+        assertThat(syncedIds).containsExactly(10);
+        assertThat(testUser.getFavouriteListings()).contains(listing1);
+        assertThat(testUser.getFavouriteListings()).doesNotContain(listing2);
     }
 }
