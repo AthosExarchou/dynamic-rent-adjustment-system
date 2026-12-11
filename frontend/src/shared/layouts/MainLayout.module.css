@@ -560,6 +560,28 @@
   color: #dc3545;
 }
 
+/* Sign Out is the only destructive action in the menu */
+.dropdownItemSignout {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  color: var(--text-primary);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.dropdownItemSignout:hover {
+  background-color: var(--alert-danger-bg);
+  color: var(--alert-danger-text);
+}
+
 /* Main Content */
 .mainContent {
   flex: 1 0 auto;

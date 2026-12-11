@@ -415,7 +415,7 @@ export default function MainLayout() {
                             </Link>
                           </li>
                           <li>
-                            <button onClick={handleLogout} className={styles.dropdownItem}>
+                            <button onClick={handleLogout} className={styles.dropdownItemSignout}>
                               <LogOut size={16} className={styles.iconDanger} /> Sign Out
                             </button>
                           </li>
