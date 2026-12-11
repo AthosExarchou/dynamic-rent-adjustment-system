@@ -8,6 +8,7 @@ import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
 import gr.hua.dit.dras.model.enums.RentalDuration;
+import gr.hua.dit.dras.services.domain.ImageStorageService;
 import gr.hua.dit.dras.services.domain.ListingService;
 import gr.hua.dit.dras.services.domain.OwnerService;
 import gr.hua.dit.dras.services.domain.TenantService;
@@ -48,7 +49,11 @@ class ListingFilterSpecificationTest {
 
     @BeforeEach
     void setUp() {
-        listingService = new ListingService(listingRepository, mock(OwnerService.class), mock(TenantService.class));
+        listingService = new ListingService(
+                listingRepository,
+                mock(OwnerService.class),
+                mock(TenantService.class),
+                mock(ImageStorageService.class));
 
         owner = createOwner("ownerFilter", "owner.filter@example.com");
         otherOwner = createOwner("otherOwnerFilter", "other.owner.filter@example.com");

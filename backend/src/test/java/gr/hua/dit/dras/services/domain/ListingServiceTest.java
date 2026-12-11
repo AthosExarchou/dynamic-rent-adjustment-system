@@ -53,6 +53,9 @@ public class ListingServiceTest {
     @Mock
     private TenantService tenantService;
 
+    @Mock
+    private ImageStorageService imageStorageService;
+
     @InjectMocks
     private ListingService listingService;
 
@@ -134,6 +137,20 @@ public class ListingServiceTest {
         verify(tenantService).unassignTenantFromListing(1, 10);
         verify(ownerService).unassignOwnerFromListing(1);
         verify(listingRepository).delete(listing);
+    }
+
+    @Test
+    void deleteListing_shouldDeleteUploadedImages() {
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 1);
+        listing.setExternal(false);
+        listing.setImages(List.of("/images/owned.jpg"));
+
+        when(listingRepository.findById(1)).thenReturn(Optional.of(listing));
+
+        listingService.deleteListing(1);
+
+        verify(imageStorageService).deleteImages(List.of("/images/owned.jpg"));
     }
 
     @Test
