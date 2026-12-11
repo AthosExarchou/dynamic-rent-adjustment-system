@@ -544,6 +544,7 @@
 
 .dropdownItem:hover {
   background-color: var(--background-default);
+  color: var(--color-primary-600);
 }
 
 .iconPrimary {
@@ -738,7 +739,7 @@
 
   .dropdownToggle:hover {
     background-color: var(--background-default);
-    color: #3b82f6;
+    color: var(--color-primary-600);
   }
 
   .footerGrid {
