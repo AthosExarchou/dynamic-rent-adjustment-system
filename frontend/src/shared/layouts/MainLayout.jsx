@@ -215,14 +215,17 @@ export default function MainLayout() {
 
       <div className={styles.mainWrapper}>
         {/* Header */}
-        <header className={styles.header}>
+        <header className={styles.header} onClick={closeMobileMenu}>
           <div className={styles.container}>
             <div className={styles.topbar}>
               <div className={styles.topbarLeft}>
                 {/* Mobile Menu Toggle */}
                 <button
                   className={styles.mobileToggle}
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsMobileMenuOpen(!isMobileMenuOpen);
+                  }}
                   aria-expanded={isMobileMenuOpen}
                   aria-label="Toggle navigation"
                 >
