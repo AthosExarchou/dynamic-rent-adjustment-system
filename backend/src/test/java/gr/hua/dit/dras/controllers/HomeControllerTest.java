@@ -3,6 +3,8 @@ package gr.hua.dit.dras.controllers;
 /* imports */
 import gr.hua.dit.dras.dto.ContactForm;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,8 +28,16 @@ class HomeControllerTest {
     @Mock
     private BindingResult bindingResult;
 
+    @Mock
+    private HttpServletRequest request;
+
     @InjectMocks
     private HomeController homeController;
+
+    @BeforeEach
+    void setUp() {
+        when(request.getRemoteAddr()).thenReturn("200.0.200.20");
+    }
 
     @Test
     @DisplayName("Should successfully send contact message when form is valid")
@@ -41,7 +51,7 @@ class HomeControllerTest {
         when(bindingResult.hasErrors()).thenReturn(false);
         when(emailService.sendContactUsEmail(any(ContactForm.class))).thenReturn(true);
 
-        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult);
+        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult, request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         verify(emailService).sendContactUsEmail(form);
@@ -54,7 +64,7 @@ class HomeControllerTest {
 
         when(bindingResult.hasErrors()).thenReturn(true);
 
-        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult);
+        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult, request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         verify(emailService, never()).sendContactUsEmail(any());
@@ -70,8 +80,31 @@ class HomeControllerTest {
         when(bindingResult.hasErrors()).thenReturn(false);
         when(emailService.sendContactUsEmail(any(ContactForm.class))).thenReturn(false);
 
-        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult);
+        ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult, request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    @DisplayName("Should rate limit contact messages per IP")
+    void sendContactMessage_rateLimited() {
+        ContactForm form = new ContactForm();
+        form.setName("John Doe");
+        form.setEmail("john@example.com");
+        form.setSubject("General Inquiry");
+        form.setMessage("Hello DRAS team");
+
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(emailService.sendContactUsEmail(any(ContactForm.class))).thenReturn(true);
+
+        for (int i = 0; i < 5; i++) {
+            ResponseEntity<?> response = homeController.sendContactMessage(form, bindingResult, request);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        }
+
+        ResponseEntity<?> limited = homeController.sendContactMessage(form, bindingResult, request);
+
+        assertThat(limited.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        verify(emailService, times(5)).sendContactUsEmail(any(ContactForm.class));
     }
 }
