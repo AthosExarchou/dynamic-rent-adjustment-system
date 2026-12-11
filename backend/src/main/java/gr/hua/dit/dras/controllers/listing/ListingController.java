@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 public class ListingController {
 
     private static final Logger log = LoggerFactory.getLogger(ListingController.class);
+    private static final int MAX_IMAGES_PER_LISTING = 10;
 
     private final UserService userService;
     private final TenantService tenantService;
@@ -186,11 +187,15 @@ public class ListingController {
 
         List<String> combinedImages = new java.util.ArrayList<>();
         combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
+
+        int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
-            combinedImages.addAll(imageStorageService.storeImages(listingDTO.getImageFiles()));
+            combinedImages.addAll(imageStorageService.storeImages(
+                    listingDTO.getImageFiles(), listingSlots));
         }
-        if (combinedImages.size() > 10) {
-            combinedImages = new java.util.ArrayList<>(combinedImages.subList(0, 10));
+        if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
+            combinedImages = new java.util.ArrayList<>(
+                    combinedImages.subList(0, MAX_IMAGES_PER_LISTING));
         }
         listing.setImages(combinedImages);
         listingDTO.setImages(combinedImages);
@@ -218,11 +223,15 @@ public class ListingController {
 
         List<String> combinedImages = new java.util.ArrayList<>();
         combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
+
+        int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
-            combinedImages.addAll(imageStorageService.storeImages(listingDTO.getImageFiles()));
+            combinedImages.addAll(imageStorageService.storeImages(
+                    listingDTO.getImageFiles(), listingSlots));
         }
-        if (combinedImages.size() > 10) {
-            combinedImages = new java.util.ArrayList<>(combinedImages.subList(0, 10));
+        if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
+            combinedImages = new java.util.ArrayList<>(
+                    combinedImages.subList(0, MAX_IMAGES_PER_LISTING));
         }
         listingDTO.setImages(combinedImages);
 

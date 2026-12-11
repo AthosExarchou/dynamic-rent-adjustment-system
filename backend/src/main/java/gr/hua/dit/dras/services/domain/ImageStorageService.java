@@ -51,14 +51,17 @@ public class ImageStorageService {
         this.uploadDir = p;
     }
 
-    public List<String> storeImages(List<MultipartFile> files) {
-        if (files == null || files.isEmpty()) {
+    public List<String> storeImages(List<MultipartFile> files, int maxFiles) {
+        if (files == null || files.isEmpty() || maxFiles <= 0) {
             return Collections.emptyList();
         }
 
         List<String> storedPaths = new ArrayList<>();
         for (MultipartFile file : files) {
-            if (file == null || file.isEmpty()) continue;
+            if (storedPaths.size() >= maxFiles)
+                break;
+            if (file == null || file.isEmpty())
+                continue;
 
             String originalName = file.getOriginalFilename();
             String extension = "";
@@ -176,6 +179,59 @@ public class ImageStorageService {
         } finally {
             writer.dispose();
         }
+    }
+
+    /**
+     * Deletes owner uploads referenced by a listing. Only files stored directly
+     * under the upload directory are removed. Demo assets, scraper images, and
+     * any path that escapes the upload directory are ignored.
+     */
+    public void deleteImages(Collection<String> images) {
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        for (String image : images) {
+            Path file = resolveOwnerUpload(image);
+            if (file == null) {
+                continue;
+            }
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                log.warn("Failed to delete uploaded image {}: {}", image, e.getMessage());
+            }
+        }
+    }
+
+    private Path resolveOwnerUpload(String image) {
+        if (image == null || image.isBlank()) {
+            return null;
+        }
+
+        String normalized = image.trim();
+        if (normalized.startsWith("/")) {
+            normalized = normalized.substring(1);
+        }
+        if (normalized.startsWith("api/")) {
+            normalized = normalized.substring(4);
+        }
+        if (!normalized.startsWith("images/")) {
+            return null;
+        }
+
+        String filename = normalized.substring("images/".length());
+        if (filename.isEmpty()
+                || filename.contains("/")
+                || filename.contains("\\")
+                || filename.contains("..")) {
+            return null;
+        }
+
+        Path resolved = uploadDir.resolve(filename).normalize();
+        if (!resolved.startsWith(uploadDir) || !Files.isRegularFile(resolved)) {
+            return null;
+        }
+        return resolved;
     }
 
     public Path getUploadDir() {
