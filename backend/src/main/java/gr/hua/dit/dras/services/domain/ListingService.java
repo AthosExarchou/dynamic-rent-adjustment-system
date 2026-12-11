@@ -13,6 +13,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
@@ -47,15 +49,18 @@ public class ListingService {
     private final ListingRepository listingRepository;
     private final OwnerService ownerService;
     private final TenantService tenantService;
+    private final ImageStorageService imageStorageService;
 
     public ListingService(
             ListingRepository listingRepository,
             OwnerService ownerService,
-            TenantService tenantService
+            TenantService tenantService,
+            ImageStorageService imageStorageService
     ) {
         this.listingRepository = listingRepository;
         this.ownerService = ownerService;
         this.tenantService = tenantService;
+        this.imageStorageService = imageStorageService;
     }
 
     /**
@@ -135,7 +140,28 @@ public class ListingService {
         /* Remove favourite associations */
         listingRepository.deleteFavouritesByListingId(listingId);
 
+        List<String> images = listing.getImages() == null
+                ? List.of()
+                : new ArrayList<>(listing.getImages());
+
         listingRepository.delete(listing);
+        deleteImagesAfterCommit(images);
+    }
+
+    private void deleteImagesAfterCommit(List<String> images) {
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    imageStorageService.deleteImages(images);
+                }
+            });
+        } else {
+            imageStorageService.deleteImages(images);
+        }
     }
 
     @Transactional

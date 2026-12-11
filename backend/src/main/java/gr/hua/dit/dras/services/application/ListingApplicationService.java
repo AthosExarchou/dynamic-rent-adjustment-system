@@ -6,6 +6,7 @@ import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.*;
+import gr.hua.dit.dras.services.domain.ImageStorageService;
 import gr.hua.dit.dras.services.domain.ListingImagePolicy;
 import gr.hua.dit.dras.services.domain.ListingService;
 import gr.hua.dit.dras.services.domain.OwnerService;
@@ -16,6 +17,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -51,6 +54,7 @@ public class ListingApplicationService {
     private final EmailService emailService;
     private final ListingApplicationRepository listingApplicationRepository;
     private final ListingImagePolicy imagePolicy;
+    private final ImageStorageService imageStorageService;
 
     public ListingApplicationService(
             ListingService listingService,
@@ -60,7 +64,8 @@ public class ListingApplicationService {
             RoleRepository roleRepository,
             EmailService emailService,
             ListingApplicationRepository listingApplicationRepository,
-            ListingImagePolicy imagePolicy
+            ListingImagePolicy imagePolicy,
+            ImageStorageService imageStorageService
     ) {
         this.listingService = listingService;
         this.ownerService = ownerService;
@@ -70,6 +75,7 @@ public class ListingApplicationService {
         this.emailService = emailService;
         this.listingApplicationRepository = listingApplicationRepository;
         this.imagePolicy = imagePolicy;
+        this.imageStorageService = imageStorageService;
     }
 
     /* Security / Helper methods */
@@ -186,6 +192,10 @@ public class ListingApplicationService {
                     "This listing was modified by another user. Reload the page and try again.");
         }
 
+        List<String> previousImages = listing.getImages() == null
+                ? List.of()
+                : new ArrayList<>(listing.getImages());
+
         boolean wasRejected = listing.getStatus() == ListingStatus.REJECTED;
         boolean wasApproved = listing.getStatus() == ListingStatus.APPROVED;
         boolean isAdmin = user.getRoles().stream().anyMatch(r -> "ADMIN".equals(r.getName()));
@@ -217,11 +227,35 @@ public class ListingApplicationService {
 
         Listing updated = listingService.updateListing(listing);
 
+        List<String> currentImages = updated.getImages() == null
+                ? List.of()
+                : updated.getImages();
+        List<String> removedImages = previousImages.stream()
+                .filter(image -> !currentImages.contains(image))
+                .toList();
+        deleteImagesAfterCommit(removedImages);
+
         if (wasRejected) {
             notifyAdminsOfResubmittedListing(updated);
         }
 
         return updated;
+    }
+
+    private void deleteImagesAfterCommit(List<String> images) {
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    imageStorageService.deleteImages(images);
+                }
+            });
+        } else {
+            imageStorageService.deleteImages(images);
+        }
     }
 
     private void notifyAdminsOfResubmittedListing(Listing listing) {
