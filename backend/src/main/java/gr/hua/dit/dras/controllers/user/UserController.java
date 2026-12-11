@@ -65,15 +65,10 @@ public class UserController {
             );
         }
 
-        if (userRepository.findByUsername(user.getUsername()).isPresent()) {
+        if (userRepository.findByUsername(user.getUsername()).isPresent()
+                || userRepository.findByEmail(user.getEmail()).isPresent()) {
             return ResponseEntity.badRequest().body(
-                    java.util.Map.of("error", "Username already taken!")
-            );
-        }
-
-        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
-            return ResponseEntity.badRequest().body(
-                    java.util.Map.of("error", "Email already registered!")
+                    java.util.Map.of("error", "Username or Email already taken.")
             );
         }
 

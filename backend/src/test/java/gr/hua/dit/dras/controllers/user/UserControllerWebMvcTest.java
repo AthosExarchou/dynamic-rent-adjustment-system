@@ -117,7 +117,7 @@ class UserControllerWebMvcTest {
                         .param("email", "valid@example.com")
                         .param("password", "ValidPass123!@#"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Username already taken!"));
+                .andExpect(jsonPath("$.error").value("Username or Email already taken."));
 
         verifyNoInteractions(userService);
     }
@@ -134,7 +134,7 @@ class UserControllerWebMvcTest {
                         .param("email", "existing@example.com")
                         .param("password", "ValidPass123!@#"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Email already registered!"));
+                .andExpect(jsonPath("$.error").value("Username or Email already taken."));
 
         verifyNoInteractions(userService);
     }
