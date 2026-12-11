@@ -205,12 +205,45 @@
   margin: 1rem 0;
 }
 
+.signoutWrapper {
+  padding-top: 0;
+  margin-bottom: 0.5rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.signoutBtnLink {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: fit-content;
+  background: transparent;
+  border: none;
+  padding: 0.4rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: white;
+}
+
+.signoutBtnLink:hover {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.signoutBtnLink:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+.signoutBtnLink:focus-visible:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
 .sidebarFooter {
-  margin-top: auto;
   color: #94a3b8;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   text-align: center;
-  padding-top: 1rem;
+  padding-top: 0.75rem;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 

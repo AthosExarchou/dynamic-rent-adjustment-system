@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Home, Building2, Key, CheckSquare, Users, Info, MessageSquare, X, Search, Heart, TrendingUp, Activity, FileText } from 'lucide-react';
+import { Home, Building2, Key, CheckSquare, Users, Info, MessageSquare, X, Search, Heart, TrendingUp, Activity, FileText, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth';
 import { useFavourites } from '../../features/favourites';
 import styles from './Sidebar.module.css';
 
 export default function Sidebar({ isOpen, onClose }) {
-  const { roles } = useAuth();
+  const { roles, isAuthenticated, logout } = useAuth();
   const { favouriteCount, guestFavouritesPending } = useFavourites();
+  const handleLogout = () => {
+    onClose();
+    logout();
+  };
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileSearch, setMobileSearch] = useState('');
@@ -176,6 +180,19 @@ export default function Sidebar({ isOpen, onClose }) {
             Contact Us
           </NavLink>
         </nav>
+
+        {isAuthenticated && (
+          <div className={styles.signoutWrapper}>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className={styles.signoutBtnLink}
+              title="Sign out"
+            >
+              <LogOut size={20} />
+            </button>
+          </div>
+        )}
 
         <div className={styles.sidebarFooter}>
           Version 1.0
