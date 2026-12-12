@@ -72,14 +72,14 @@
 /* Grid Layout */
 .gridContainer {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
   margin-bottom: 4rem;
 }
 
 @media (min-width: 992px) {
   .gridContainer {
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
 }
 
@@ -89,6 +89,7 @@
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   border: 1px solid var(--border-color);
+  min-width: 0;
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
@@ -135,6 +136,7 @@
   padding: 1rem 1.25rem;
   border-radius: var(--radius-lg);
   border: 1px solid transparent;
+  min-width: 0;
   transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
 }
 
@@ -198,6 +200,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
 }
 
 .itemLabel {
@@ -214,6 +218,7 @@
   line-height: 1.5;
   font-weight: 500;
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .contactLink {
@@ -223,6 +228,8 @@
   text-decoration: none;
   transition: color 0.2s ease, transform 0.2s ease;
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .contactLink:hover {
@@ -628,4 +635,59 @@
   color: #ffffff;
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+}
+
+/* Mobile */
+@media (max-width: 576px) {
+  .pageContainer {
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+
+  .header {
+    margin-bottom: 2.5rem;
+    padding: 2rem 1rem;
+  }
+
+  .titleText {
+    font-size: 2rem;
+  }
+
+  .leadText {
+    font-size: 1rem;
+  }
+
+  .contactInfoCard,
+  .formCard {
+    padding: 1.5rem;
+  }
+
+  .sectionTitle {
+    font-size: 1.35rem;
+  }
+
+  .contactItem {
+    gap: 0.875rem;
+    padding: 0.75rem 0.5rem;
+  }
+
+  .iconContainer {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Show the day above its hours so the label column cannot squeeze the text */
+  .hoursList span {
+    display: block;
+    min-width: 0;
+  }
+
+  .mapSection {
+    padding: 1.25rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .faqBanner {
+    padding: 1.75rem 1.25rem;
+  }
 }
