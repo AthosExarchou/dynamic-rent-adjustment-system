@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, useNavigate, Link, useLocation, ScrollRestoration } from 'react-router-dom';
-import { Sun, Moon, UserCircle, LogIn, UserPlus, LogOut, Building2, ChevronRight, Search, Bell, X, Heart, Trash2 } from 'lucide-react';
+import { Sun, Moon, UserCircle, LogIn, UserPlus, LogOut, ChevronRight, Search, Bell, X, Heart, Trash2 } from 'lucide-react';
 import { useAuth } from '../../features/auth';
 import { useFavourites } from '../../features/favourites';
 import apiClient from '../api/client';
@@ -22,6 +22,7 @@ export default function MainLayout() {
   } = useFavourites();
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
+  const mobileToggleRef = useRef(null);
 
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('theme') || 'light';
@@ -69,6 +70,68 @@ export default function MainLayout() {
   const pathnames = location.pathname.split('/').filter(x => x);
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen)
+      return;
+
+    const mediaQuery = window.matchMedia('(max-width: 991px)');
+
+    const handleResize = () => {
+      if (!mediaQuery.matches) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        mobileToggleRef.current?.focus();
+        return;
+      }
+
+      if (!mediaQuery.matches)
+        return;
+
+      const target = e.target instanceof Element ? e.target : null;
+      const tag = target?.tagName;
+      const isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
+      const isSpaceOnButton = e.key === ' ' && (tag === 'BUTTON' || target?.closest('[role="button"]'));
+      const scrollableNav = target?.closest('aside nav');
+      const canScrollNav = scrollableNav && scrollableNav.scrollHeight > scrollableNav.clientHeight;
+      const scrollKeys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+
+      if (!isEditable && !isSpaceOnButton && !canScrollNav && scrollKeys.includes(e.key)) {
+        e.preventDefault();
+      }
+    };
+
+    const preventBackgroundScroll = (e) => {
+      if (!mediaQuery.matches)
+        return;
+
+      const target = e.target instanceof Element ? e.target : null;
+      const scrollableNav = target?.closest('aside nav');
+      if (scrollableNav && scrollableNav.scrollHeight > scrollableNav.clientHeight) {
+        return;
+      }
+
+      e.preventDefault();
+    };
+
+    handleResize();
+    mediaQuery.addEventListener('change', handleResize);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('wheel', preventBackgroundScroll, { passive: false });
+    window.addEventListener('touchmove', preventBackgroundScroll, { passive: false });
+
+    return () => {
+      mediaQuery.removeEventListener('change', handleResize);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('wheel', preventBackgroundScroll);
+      window.removeEventListener('touchmove', preventBackgroundScroll);
+    };
+  }, [isMobileMenuOpen]);
 
   // Synchronize the search bar with the active URL search param when on /listings
   useEffect(() => {
@@ -210,40 +273,42 @@ export default function MainLayout() {
   };
 
   return (
-    <div className={styles.appContainer}>
-      <Sidebar isOpen={isMobileMenuOpen} onClose={closeMobileMenu} />
+      <div className={styles.appContainer}>
+        {/* Single Mobile Menu Toggle pinned above Header (1050) and Sidebar (1060) */}
+        <button
+            ref={mobileToggleRef}
+            type="button"
+            className={styles.mobileToggle}
+            data-sidebar-open={isMobileMenuOpen}
+            onClick={() => setIsMobileMenuOpen(prev => !prev)}
+            aria-expanded={isMobileMenuOpen}
+            aria-label={isMobileMenuOpen ? 'Close navigation' : 'Toggle navigation'}
+        >
+          <span className={`${styles.togglerBar} ${styles.bar1}`}></span>
+          <span className={`${styles.togglerBar} ${styles.bar2}`}></span>
+          <span className={`${styles.togglerBar} ${styles.bar3}`}></span>
+        </button>
 
-      <div className={styles.mainWrapper}>
-        {/* Header */}
-        <header className={styles.header} onClick={closeMobileMenu}>
-          <div className={styles.container}>
-            <div className={styles.topbar}>
-              <div className={styles.topbarLeft}>
-                {/* Mobile Menu Toggle */}
-                <button
-                  className={styles.mobileToggle}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsMobileMenuOpen(!isMobileMenuOpen);
-                  }}
-                  aria-expanded={isMobileMenuOpen}
-                  aria-label="Toggle navigation"
-                >
-                  <span className={`${styles.togglerBar} ${styles.bar1}`}></span>
-                  <span className={`${styles.togglerBar} ${styles.bar2}`}></span>
-                  <span className={`${styles.togglerBar} ${styles.bar3}`}></span>
-                </button>
+        <Sidebar isOpen={isMobileMenuOpen} onClose={closeMobileMenu} />
 
-                {/* Brand is visible on mobile only since desktop has sidebar */}
-                <Link to="/" className={styles.mobileBrand} onClick={closeMobileMenu}>
-                  <Building2 size={24} /> DRAS
-                </Link>
+        <div className={styles.mainWrapper} inert={isMobileMenuOpen}>
+          {/* Header */}
+          <header className={styles.header} onClick={closeMobileMenu}>
+            <div className={styles.container}>
+              <div className={styles.topbar}>
+                <div className={styles.topbarLeft}>
+                  <span className={styles.mobileToggleSpacer} aria-hidden="true" />
 
-                {/* Desktop Breadcrumbs */}
-                <div className={styles.desktopBreadcrumbs}>
-                  {generateBreadcrumbs()}
+                  {/* Brand is visible on mobile only since desktop has sidebar */}
+                  <Link to="/" className={styles.mobileBrand} onClick={closeMobileMenu}>
+                    DRAS
+                  </Link>
+
+                  {/* Desktop Breadcrumbs */}
+                  <div className={styles.desktopBreadcrumbs}>
+                    {generateBreadcrumbs()}
+                  </div>
                 </div>
-              </div>
 
               {/* Center Search Bar */}
               <div className={styles.topbarCenter}>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Home, Building2, Key, CheckSquare, Users, Info, MessageSquare, X, Search, Heart, TrendingUp, Activity, FileText, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth';
 import { useFavourites } from '../../features/favourites';
@@ -54,10 +54,10 @@ export default function Sidebar({ isOpen, onClose }) {
 
       <aside className={`${styles.sidebar} ${isOpen ? styles.open : ''}`}>
         <div className={styles.sidebarHeader}>
-          <div className={styles.sidebarLogo}>DRAS</div>
-          <button className={styles.closeBtn} onClick={onClose} aria-label="Close menu">
-            <X size={24} />
-          </button>
+          <span className={styles.mobileToggleSpacer} aria-hidden="true" />
+          <Link to="/" className={styles.sidebarBrand} onClick={onClose}>
+            <span className={styles.sidebarLogo}>DRAS</span>
+          </Link>
         </div>
 
         <nav className={styles.sidebarNav}>

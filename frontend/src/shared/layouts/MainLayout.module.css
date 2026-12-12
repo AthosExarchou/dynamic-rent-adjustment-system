@@ -43,18 +43,15 @@
   display: none;
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--color-primary-600);
+  color: var(--brand-header);
   text-decoration: none;
   align-items: center;
   gap: 0.5rem;
-  transition: all 0.3s ease;
+  transition: color 0.3s ease;
 }
 
 .mobileBrand:hover {
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--brand-hover);
 }
 
 .mobileToggle {
@@ -69,16 +66,23 @@
   cursor: pointer;
 }
 
+.mobileToggleSpacer {
+  display: none;
+  width: 30px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
 .togglerBar {
   display: block;
   height: 3px;
-  background-color: #004aad;
+  background-color: var(--brand-header);
   border-radius: 2px;
   transition: all 0.3s ease;
 }
 
-[data-theme="dark"] .togglerBar {
-  background-color: #bfd1ec;
+.mobileToggle[data-sidebar-open="true"] .togglerBar {
+  background-color: var(--brand-sidebar);
 }
 
 .bar1 { width: 100%; }
@@ -86,14 +90,12 @@
 .bar3 { width: 50%; }
 
 .mobileToggle:hover .togglerBar {
-  background-color: #3b82f6;
-  box-shadow: 0 0 4px rgba(59, 130, 246, 0.5);
-  transform: scaleX(1.1);
+  background-color: var(--brand-hover);
+  box-shadow: 0 0 4px var(--brand-glow);
 }
 
-[data-theme="dark"] .mobileToggle:hover .togglerBar {
-  background-color: #60a5fa;
-  box-shadow: 0 0 4px rgba(96, 165, 250, 0.5);
+.mobileToggle:not([aria-expanded="true"]):hover .togglerBar {
+  transform: scaleX(1.1);
 }
 
 .mobileToggle[aria-expanded="true"] .bar1 {
@@ -726,8 +728,20 @@
 
 /* Mobile Responsive */
 @media (max-width: 991px) {
+  .topbar {
+    min-height: 60px;
+  }
+
   .mobileToggle {
     display: flex;
+    position: fixed;
+    top: 18px;
+    left: 1.5rem;
+    z-index: 1070;
+  }
+
+  .mobileToggleSpacer {
+    display: block;
   }
 
   .mobileBrand {

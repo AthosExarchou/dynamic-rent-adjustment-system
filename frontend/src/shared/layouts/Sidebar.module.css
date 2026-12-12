@@ -22,28 +22,22 @@
   margin-bottom: 2rem;
 }
 
+.sidebarBrand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .sidebarLogo {
   font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: 1px;
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  transition: filter 0.3s ease;
-  cursor: default;
+  color: var(--brand-sidebar);
+  transition: color 0.3s ease;
 }
 
-.sidebarLogo:hover {
-  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.4));
-}
-
-.closeBtn {
-  display: none;
-  background: transparent;
-  border: none;
-  color: #fff;
-  cursor: pointer;
+.sidebarBrand:hover .sidebarLogo {
+  color: var(--brand-hover);
 }
 
 .sidebarNav {
@@ -52,6 +46,7 @@
   gap: 0.4rem;
   flex-grow: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .mobileSearchForm {
@@ -152,7 +147,6 @@
   position: relative;
 }
 
-/* Accent strip for active link */
 .sidebarLink.active::before {
   content: '';
   position: absolute;
@@ -253,23 +247,52 @@
   display: none;
 }
 
+.mobileToggleSpacer {
+  display: none;
+  width: 30px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
 @media (max-width: 991px) {
   .sidebar {
     position: fixed;
-    top: 3.5rem;
+    top: 0;
+    bottom: 0;
     left: 0;
-    height: calc(100vh - 3rem);
-    padding-top: 1rem;
+    height: 100vh;
+    height: 100dvh;
+    padding: 0 1rem 1rem;
     transform: translateX(-100%);
-    z-index: 1040;
+    visibility: hidden;
+    transition: transform 0.3s ease, visibility 0.3s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    z-index: 1060;
+    overscroll-behavior: contain;
   }
 
   .sidebar.open {
     transform: translateX(0);
+    visibility: visible;
   }
 
   .sidebarHeader {
-    display: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1rem;
+    min-height: 60px;
+    padding: 0.75rem 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .mobileToggleSpacer {
+    display: block;
+  }
+
+  .sidebarLogo {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: normal;
   }
 
   .mobileOverlay {
@@ -277,32 +300,6 @@
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.5);
-    z-index: 1030;
+    z-index: 1055;
   }
-}
-
-@supports (height: 100dvh) {
-  @media (max-width: 991px) {
-    .sidebar {
-      height: calc(100dvh - 3rem);
-    }
-  }
-}
-
-/* Standalone active class */
-.active {
-  background: rgba(59, 130, 246, 0.06);
-  color: white;
-  position: relative;
-}
-
-.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 15%;
-  bottom: 15%;
-  width: 4px;
-  background: #60a5fa;
-  border-radius: 4px;
 }

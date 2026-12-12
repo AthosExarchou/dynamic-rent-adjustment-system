@@ -5,5 +5,5 @@
  * of the application (e.g., MainLayout, AuthLayout, AdminLayout).
  */
 
-// export { MainLayout } from './MainLayout';
+// export { default as MainLayout } from './MainLayout';
 // export { AdminLayout } from './AdminLayout';
