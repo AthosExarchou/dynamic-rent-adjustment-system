@@ -24,6 +24,8 @@
 .controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.25rem;
 }
 
@@ -155,5 +157,24 @@
     width: 100%;
     justify-content: center;
     margin-left: 0;
+  }
+
+  /* Shrink the page pills so the row fits a 320px screen */
+  .navBtn {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .pages {
+    gap: 0.15rem;
+  }
+
+  .pageBtn {
+    min-width: 1.75rem;
+    padding: 0 0.3rem;
+  }
+
+  .ellipsis {
+    min-width: 1.5rem;
   }
 }
