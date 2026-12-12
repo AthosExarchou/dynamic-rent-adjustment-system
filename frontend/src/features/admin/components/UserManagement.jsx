@@ -360,7 +360,7 @@ export default function UserManagement() {
                     placeholder="Select end date"
                     min={filter.createdAfter ? offsetDateStr(filter.createdAfter, 1) : undefined}
                     max={todayStr}
-                    align="right"
+                    align="left"
                   />
                 </div>
 
@@ -403,7 +403,7 @@ export default function UserManagement() {
                     placeholder="Select end date"
                     min={filter.lastLoginAfter ? offsetDateStr(filter.lastLoginAfter, 1) : undefined}
                     max={todayStr}
-                    align="right"
+                    align="left"
                   />
                 </div>
               </div>

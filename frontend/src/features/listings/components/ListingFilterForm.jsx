@@ -257,15 +257,8 @@ export default function ListingFilterForm({
           </label>
           <DatePicker
             id={`${idPrefix}-${toKey}`}
-            value={toValue}
-            onChange={(value) => {
-              onChange(toKey, value);
-              if (value && fromValue && value < fromValue) onChange(fromKey, '');
-            }}
-            placeholder={toPlaceholder}
-            min={fromValue || undefined}
             max={todayStr}
-            align="right"
+            align="left"
           />
         </div>
       </>
@@ -447,7 +440,7 @@ export default function ListingFilterForm({
                   placeholder="Select end date"
                   min={filter.updatedAfter ? offsetDateStr(filter.updatedAfter, 1) : undefined}
                   max={todayStr}
-                  align="right"
+                  align="left"
                 />
               </div>
 

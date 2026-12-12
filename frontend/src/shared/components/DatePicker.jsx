@@ -36,7 +36,7 @@ export default function DatePicker({
   min,
   max,
   id,
-  align = 'auto',
+  align = 'left',
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownAlign, setDropdownAlign] = useState(align === 'right' ? 'right' : 'left');
