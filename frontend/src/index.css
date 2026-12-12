@@ -166,7 +166,7 @@ button {
 
 /* NProgress Overrides */
 #nprogress .bar {
-  background: linear-gradient(90deg, #3b82f6, #a855f7) !important;
+  background: rgba(13, 110, 253, 0.15) !important;
 }
 
 #nprogress .peg {
@@ -174,14 +174,14 @@ button {
   right: 0;
   width: 100px;
   height: 100%;
-  box-shadow: 0 0 10px #a855f7, 0 0 5px #a855f7;
+  box-shadow: 0 0 10px rgba(13, 110, 253, 0.15), 0 0 5px rgba(13, 110, 253, 0.15);
   opacity: 1;
   transform: rotate(3deg) translateY(-4px);
 }
 
 #nprogress .spinner-icon {
-  border-top-color: #a855f7;
-  border-left-color: #3b82f6;
+  border-top-color: rgba(13, 110, 253, 0.15);
+  border-left-color: var(--color-primary-600);
 }
 
 /* Custom Global Scrollbar */
