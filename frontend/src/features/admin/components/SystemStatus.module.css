@@ -123,13 +123,13 @@
 /* Analytics Cards */
 .analyticsGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
 }
 
 @media (max-width: 768px) {
   .analyticsGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -141,6 +141,7 @@
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   transition: all 0.3s ease-in-out;
 }
 
@@ -153,6 +154,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
   margin-bottom: 1.25rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--border-color);
@@ -163,12 +165,14 @@
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--text-primary);
+  min-width: 0;
 }
 
 .statusIndicator {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-shrink: 0;
 }
 
 .statusDot {
@@ -207,6 +211,7 @@
   justify-content: space-between;
   gap: 1rem;
   font-size: 0.875rem;
+  min-width: 0;
 }
 
 .dataLabel {
@@ -220,6 +225,7 @@
   color: var(--text-primary);
   text-align: right;
   word-break: break-word;
+  min-width: 0;
 }
 
 .dataValueTruncated {
@@ -228,6 +234,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 280px;
   cursor: help;
 }
@@ -240,6 +248,33 @@
   padding: 0.15rem 0.5rem;
   border-radius: 9999px;
   font-size: 0.8125rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 576px) {
+  .analyticsCard {
+    padding: 1.25rem 1rem;
+  }
+
+  .cardHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  /* Stack label above value so long paths truncate instead of widening the card */
+  .dataRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+  }
+
+  .dataValue,
+  .dataValueTruncated {
+    width: 100%;
+    max-width: 100%;
+    text-align: left;
+  }
 }
 
 /* Origin Comparison Card */
