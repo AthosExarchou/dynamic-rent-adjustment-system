@@ -50,7 +50,7 @@
 }
 
 .gradientText {
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
+  background: linear-gradient(90deg, #0284c7, #1d4ed8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
@@ -83,7 +83,7 @@
   font-weight: 700;
   color: var(--text-primary);
   margin-bottom: 0.35rem;
-  background: linear-gradient(135deg, var(--color-primary-600), #8b5cf6);
+  background: linear-gradient(135deg, #0284c7, var(--color-primary-600));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }

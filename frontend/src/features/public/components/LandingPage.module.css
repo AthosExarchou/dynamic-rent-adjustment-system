@@ -97,7 +97,7 @@
   font-size: 3.5rem;
   font-weight: 800;
   margin-bottom: 1.5rem;
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
+  background: linear-gradient(90deg, #38bdf8, #1d4ed8);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: rgba(255, 255, 255, 0.35);
@@ -199,7 +199,7 @@
   content: '';
   height: 4px;
   width: 100%;
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
+  background: linear-gradient(90deg, #38bdf8, #1d4ed8);
   display: block;
 }
 
@@ -392,7 +392,7 @@
 .badgeSecondary { background-color: #6c757d; color: #fff; }
 .badgeInfo { background-color: #0dcaf0; color: #000; }
 .badgeLight { background-color: #f8f9fa; color: #000; border: 1px solid #dee2e6; }
-.badgePremium { background: linear-gradient(90deg, #3b82f6, #a855f7); color: #fff; border: none; }
+.badgePremium { background: linear-gradient(90deg, #38bdf8, #1d4ed8); color: #fff; border: none; }
 
 .apartmentPrice {
   font-size: 1.25rem;
@@ -420,7 +420,7 @@
   gap: 0.4rem;
   padding: 0.6rem 1.25rem;
   background-color: transparent;
-  background-image: linear-gradient(90deg, #3b82f6, #a855f7);
+  background-image: linear-gradient(90deg, #0284c7, #1d4ed8);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -438,7 +438,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background-color: rgba(29, 78, 216, 0.06);
+  background-image: linear-gradient(90deg, rgba(2, 132, 199, 0.18), rgba(29, 78, 216, 0.18));
   opacity: 0;
   transition: opacity 0.2s ease;
   z-index: -1;
@@ -452,7 +452,7 @@
 
 .viewBtn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.18);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
 }
 
 .viewBtn:hover::before {
@@ -460,7 +460,7 @@
 }
 
 .viewBtn:hover svg {
-  stroke: #6d28d9;
+  stroke: #0284c7;
 }
 
 .viewBtn:active {
@@ -468,12 +468,13 @@
 }
 
 [data-theme="dark"] .viewBtn {
-  background-image: linear-gradient(90deg, #60a5fa, #c084fc);
+  background-image: linear-gradient(90deg, #0284c7, #1d4ed8);
   color: #60a5fa;
   border-color: #3b4252;
 }
 
 [data-theme="dark"] .viewBtn::before {
+  background-image: linear-gradient(90deg, rgba(2, 132, 199, 0.1), rgba(96, 165, 250, 0.1));
   background-color: rgba(96, 165, 250, 0.1);
 }
 
@@ -482,11 +483,11 @@
 }
 
 [data-theme="dark"] .viewBtn:hover {
-  box-shadow: 0 4px 12px rgba(192, 132, 252, 0.2);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 [data-theme="dark"] .viewBtn:hover svg {
-  stroke: #c084fc;
+  stroke: #0284c7;
 }
 
 /* CTA Section */
@@ -528,12 +529,12 @@
 }
 
 .btnGradient {
-  background: linear-gradient(90deg, #3b82f6, #a855f7);
+  background: linear-gradient(90deg, #0284c7, #1d4ed8);
   color: #fff !important;
   border: none;
 }
 .btnGradient:hover {
-  box-shadow: 0 4px 12px rgba(168, 85, 247, 0.4);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
 }
 
 .btnSuccess {
