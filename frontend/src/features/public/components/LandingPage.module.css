@@ -96,7 +96,8 @@
 .heroTitle {
   font-size: 3.5rem;
   font-weight: 800;
-  margin-bottom: 1.5rem;
+  padding-bottom: 0.12em;
+  margin-bottom: calc(1.5rem - 0.12em);
   background: linear-gradient(90deg, #38bdf8, #1d4ed8);
   -webkit-background-clip: text;
   background-clip: text;
