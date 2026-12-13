@@ -1,9 +1,9 @@
 """
 Dynamic Rent Adjustment System - ARIMA Forecasting Microservice & Scraped Data Analytics
 ----------------------------------------------------------------------------------------
-This module performs time-series forecasting on rental price data scraped from Spitogatos.gr,
-aggregates market benchmarks across active scraped residential listings (spitogatos_athens_listings.csv),
-and generates automated price suggestions for property owners when creating listings.
+Reads scraped rental history from data/, fits Auto-ARIMA on the weekly series,
+builds benchmarks from the active scraped listings, and writes
+outputs/price_predictions.json.
 
 Author: Athos Exarchou
 Date: 26.10.2025 (Updated 2026 for Spitogatos.gr)
@@ -26,7 +26,7 @@ import matplotlib.dates as dates
 import pmdarima as pm
 
 def strip_accents(text: Any) -> str:
-    """Normalizes text to lowercase and strips diacritics/accents."""
+    """Strips accents and lowercases text."""
     if pd.isna(text) or text is None:
         return ""
     normalized = unicodedata.normalize("NFD", str(text).lower())
@@ -42,18 +42,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 OUTPUTS_DIR = BASE_DIR / "outputs"
 
-SOURCE_DATA_FILES = [
+HISTORICAL_SOURCE_FILES = [
     "spitogatos_history_weekly.csv",
     "spitogatos_history.csv",
-    "spitogatos_athens_listings.csv",
 ]
 
 
 def get_source_files_max_mtime(data_dir: Optional[Path] = None) -> float:
-    """Returns the latest modification timestamp among active source data files."""
+    """Returns the latest modification timestamp among the historical source files."""
     directory = data_dir or DATA_DIR
     mtimes = []
-    for fname in SOURCE_DATA_FILES:
+    for fname in HISTORICAL_SOURCE_FILES:
         p = directory / fname
         if p.exists():
             mtimes.append(p.stat().st_mtime)
@@ -63,11 +62,12 @@ def get_source_files_max_mtime(data_dir: Optional[Path] = None) -> float:
 # Load & Prepare Historical Time Series Data
 def load_historical_data(filepath: Optional[str | Path] = None) -> pd.DataFrame:
     """
-    Loads and cleans aggregated rental price data, ensuring correct date/numeric formats.
-    By default, aggregates active Spitogatos time-series datasets (spitogatos_history.csv
-    and spitogatos_history_weekly.csv). In case of overlapping dates, spitogatos_history_weekly.csv
-    takes strict precedence.
-    Returns: Cleaned pd.DataFrame containing [city, date, rent_price].
+    Loads and cleans the aggregated rental price history.
+
+    Reads spitogatos_history_weekly.csv when present, otherwise spitogatos_history.csv.
+    Keeps rows with a date, a city and a price_per_m2 in the 2-150 EUR/m2 range.
+
+    Returns: DataFrame with [city, date, rent_price].
     """
     if filepath:
         path = Path(filepath)
@@ -84,7 +84,7 @@ def load_historical_data(filepath: Optional[str | Path] = None) -> pd.DataFrame:
         if {"date", "city", "price_per_m2"}.issubset(df.columns):
             df["date"] = pd.to_datetime(df["date"], errors="coerce")
             df["rent_price"] = pd.to_numeric(df["price_per_m2"], errors="coerce")
-            # Strict cleaning: keep only finite positive rental rates in realistic residential bounds
+            # Keep only rows with a valid price in the 2-150 EUR/m2 residential range
             clean_df = df[
                 df["date"].notna()
                 & df["rent_price"].notna()
@@ -97,30 +97,27 @@ def load_historical_data(filepath: Optional[str | Path] = None) -> pd.DataFrame:
         else:
             raise ValueError("Input CSV must be pre-aggregated with date, city, price_per_m2 columns.")
 
-    # Default flow: Load Spitogatos historical datasets.
-    # Load spitogatos_history first, then spitogatos_history_weekly so weekly takes precedence on duplicate dates
     history_dfs = []
-    spito_hist = DATA_DIR / "spitogatos_history.csv"
     spito_weekly = DATA_DIR / "spitogatos_history_weekly.csv"
+    spito_hist = DATA_DIR / "spitogatos_history.csv"
 
-    for p in [spito_hist, spito_weekly]:
-        if p.exists():
-            try:
-                sub_df = pd.read_csv(p)
-                sub_df.columns = sub_df.columns.str.strip().str.lower()
-                if {"date", "city", "price_per_m2"}.issubset(sub_df.columns):
-                    history_dfs.append(sub_df)
-            except Exception as e:
-                logging.warning(f"Could not read historical file {p}: {e}")
-
-    if not history_dfs:
-        # Fallback to legacy rentola_history if Spitogatos files are not found
-        legacy_hist = DATA_DIR / "rentola_history.csv"
-        if legacy_hist.exists():
-            logging.info(f"Using fallback legacy history file: {legacy_hist}")
-            sub_df = pd.read_csv(legacy_hist)
+    if spito_weekly.exists():
+        logging.info("Using spitogatos_history_weekly.csv as the sole historical source.")
+        try:
+            sub_df = pd.read_csv(spito_weekly)
             sub_df.columns = sub_df.columns.str.strip().str.lower()
-            history_dfs.append(sub_df)
+            if {"date", "city", "price_per_m2"}.issubset(sub_df.columns):
+                history_dfs.append(sub_df)
+        except Exception as e:
+            logging.warning(f"Could not read historical file {spito_weekly}: {e}")
+    elif spito_hist.exists():
+        try:
+            sub_df = pd.read_csv(spito_hist)
+            sub_df.columns = sub_df.columns.str.strip().str.lower()
+            if {"date", "city", "price_per_m2"}.issubset(sub_df.columns):
+                history_dfs.append(sub_df)
+        except Exception as e:
+            logging.warning(f"Could not read historical file {spito_hist}: {e}")
 
     if not history_dfs:
         raise FileNotFoundError("No historical price files found in data directory.")
@@ -138,10 +135,10 @@ def load_historical_data(filepath: Optional[str | Path] = None) -> pd.DataFrame:
         & (df["rent_price"] <= 150.0)
     ]
 
-    # Ensure spitogatos_history_weekly overwrites spitogatos_history on duplicate dates
+    # Weekly file wins on duplicate date/city rows
     df = df.drop_duplicates(subset=["date", "city"], keep="last").sort_values("date")
 
-    # Validate observation count per city
+    # Warn if a city has fewer than 12 observations
     for city, count in df["city"].value_counts().items():
         if count < 12:
             logging.warning(
@@ -152,39 +149,22 @@ def load_historical_data(filepath: Optional[str | Path] = None) -> pd.DataFrame:
     return df[["city", "date", "rent_price"]].dropna()
 
 
-def load_rentola_data(filepath: str | Path) -> pd.DataFrame:
-    """Legacy alias for load_historical_data (preserved for backwards compatibility)."""
-    return load_historical_data(filepath)
-
-
 def _compute_historical_baseline(
     city_name: str = "Athens",
     df: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Any]:
-    """
-    Derives baseline market statistics directly from the historical weekly CSV,
-    without running ARIMA. Used as a live, data-driven fallback whenever:
-      - ARIMA fails to fit (not enough data, convergence issues)
-      - The cached model JSON does not yet exist on first run
-      - A caller needs a quick price reference without a full model regeneration
+    """Computes a baseline price from the recent weekly history, without fitting ARIMA.
 
-    All returned values are computed fresh from the actual rows in the CSV.
-    As new weekly rows are appended, all derived values update automatically
-    without manual intervention or hardcoded prices.
+    Used when ARIMA cannot be fitted, or when a quick price reference is needed.
 
     Args:
         city_name: City to compute the baseline for (default: "Athens").
-        df: Optional pre-loaded DataFrame (output of load_historical_data()). When
-            supplied the function skips the disk read entirely, guaranteeing that the
-            fallback baseline uses the same historical source as the ARIMA path.
-            When omitted (or None) the function loads the default datasets from disk.
+        df: Optional pre-loaded history from load_historical_data(). Otherwise the
+            default CSV is read from disk.
 
     Returns:
-        Dict containing lastHistoricalDate, predictedPricePerM2 (rolling mean),
-        lowerBoundPerM2 / upperBoundPerM2 (historical variability range from std), trend,
-        trendPercentage, modelStatus="STATISTICAL_BASELINE", horizonWeeks=0,
-        and overallAvgPricePerM2 (for use as market_avg_fallback in benchmarks).
-        Returns an empty dict if no data is available.
+        Dict with the rolling mean, +/- 1.96 std bounds, trend, and overallAvgPricePerM2.
+        Empty dict if no data is available for the city.
     """
     try:
         if df is None:
@@ -194,7 +174,7 @@ def _compute_historical_baseline(
             logging.warning(f"No historical data found for '{city_name}'; cannot derive baseline.")
             return {}
 
-        # Resample to weekly (Sunday matching scrape schedule) to normalize mixed 3-day / 7-day intervals
+        # Resample to weekly (Sunday start) to normalize mixed 3-day / 7-day scrape intervals
         city_df = city_df.set_index("date")
         weekly_series = city_df["rent_price"].resample("W-SUN").mean().ffill().dropna()
         if weekly_series.empty:
@@ -205,14 +185,14 @@ def _compute_historical_baseline(
         last_date = series.index[-1].strftime("%Y-%m-%d")
         last_val = float(round(series.iloc[-1], 4))
 
-        # Rolling statistics over the most recent 8 observations (or all if fewer)
+        # Rolling stats over the last 8 weeks (or all if fewer)
         window = min(8, len(series))
         recent = series.iloc[-window:]
         rolling_mean = float(round(recent.mean(), 4))
-        # Standard deviation of recent window to capture recent volatility instead of a fixed spread
+        # Std of the recent window instead of a fixed spread
         rolling_std = float(round(recent.std(ddof=1), 4)) if len(recent) > 1 else float(round(last_val * 0.02, 4))
 
-        # Trend direction: compare the mean of the last 4 observations vs. the prior 4, with zero-denominator guards
+        # Trend: last 4 weeks vs. the 4 before, with zero-denominator guards
         if len(series) >= 8:
             prior_mean = series.iloc[-8:-4].mean()
             if abs(prior_mean) > 1e-6:
@@ -230,7 +210,7 @@ def _compute_historical_baseline(
 
         trend = "RISING" if trend_pct > 1.0 else ("FALLING" if trend_pct < -1.0 else "STABLE")
 
-        # Historical variability spread: rolling_mean +/- 1.96 * rolling_std
+        # Spread = rolling_mean +/- 1.96 * rolling_std
         variability_half = round(1.96 * rolling_std, 4)
 
         return {
@@ -248,7 +228,7 @@ def _compute_historical_baseline(
             "horizonWeeks": 0,
             "modelOrder": "statistical-baseline (no ARIMA)",
             "weeklyForecast": [],
-            # Exposed separately so compute_scraped_market_benchmarks can use it
+            # Exposed so compute_scraped_market_benchmarks can use it
             "overallAvgPricePerM2": rolling_mean,
         }
     except Exception as e:
@@ -257,10 +237,9 @@ def _compute_historical_baseline(
 
 
 def forecast_city_rent(df: pd.DataFrame, city_name: str, steps: int = 5, save_plot: bool = True):
-    """
-    Resamples data to weekly frequency and fits an Auto-ARIMA model.
-    Generates a forecast for 'steps' weeks ahead.
-    Returns: pd.Series of forecasted values (or None on failure).
+    """Resamples history to weekly and fits Auto-ARIMA for 'steps' weeks ahead.
+
+    Returns: pd.Series forecast, or None if fewer than 12 observed weeks exist.
     """
     city_df = df[df["city"].str.lower() == city_name.lower()].copy()
 
@@ -268,22 +247,21 @@ def forecast_city_rent(df: pd.DataFrame, city_name: str, steps: int = 5, save_pl
         logging.warning(f"No data for city: {city_name}")
         return None
 
-    # Resamples weekly (Sunday start)
+    # Weekly resample (Sunday start)
     city_df.set_index("date", inplace=True)
     raw_weekly = city_df["rent_price"].resample("W-SUN").mean().sort_index()
 
-    # Check actual observed (non-NaN) weeks BEFORE forward-filling to avoid counting fabricated weeks
+    # Fit only when at least 12 actual (non-NaN) weeks are present,
+    # so interpolated gaps are not counted as forecast weeks
     if raw_weekly.notna().sum() < 12:
         logging.warning(f"Not enough actual weekly observations ({raw_weekly.notna().sum()} < 12) to forecast for {city_name}.")
         return None
 
-    # Preserve regular W-SUN grid across interior gaps without deleting timestamps
+    # Linear/ffill/bfill keeps the W-SUN grid across gaps
     weekly_df = raw_weekly.interpolate(method="linear").ffill().bfill().dropna()
 
     try:
         logging.info(f"Fitting Auto-ARIMA for {city_name}...")
-        # Note: seasonal=False is intentional because the current weekly series length
-        # (< 1 year) does not span multiple full annual cycles (52 weeks) required for seasonal ARIMA.
         model = pm.auto_arima(
             weekly_df,
             seasonal=False,
@@ -292,10 +270,10 @@ def forecast_city_rent(df: pd.DataFrame, city_name: str, steps: int = 5, save_pl
             error_action='ignore'
         )
 
-        # Get forecast and prediction intervals
+        # Forecast and 95% prediction intervals
         forecast, conf_int = model.predict(n_periods=steps, return_conf_int=True, alpha=0.05)
 
-        # Converts to Series/DataFrame
+        # Forecast dates start the week after the last observed week
         future_dates = pd.date_range(weekly_df.index[-1] + pd.Timedelta(days=7),
                                      periods=steps, freq='W-SUN')
 
@@ -624,20 +602,17 @@ AREA_KEYWORDS = {
 
 
 def matches_area(addr_clean: str, area_key: str) -> bool:
-    """
-    Checks if a normalized address matches a neighborhood area key.
-    """
+    """Returns True if the normalized address contains the area keyword."""
     if not addr_clean:
         return False
     aliases = AREA_KEYWORDS.get(area_key, [])
     if area_key == "kifisia":
-        # Guard against Kifisias Avenue in Central Athens:
-        # Exclude genitive street forms ("κηφισιας" / "kifisias") and avenue designations ("λεωφ")
+        # Kifisias Avenue in Central Athens: exclude genitive street forms ("κηφισιας"/"kifisias")
+        # and avenue designations ("λεωφ") from the Kifisia neighborhood match
         if "κηφισιας" in addr_clean or "kifisias" in addr_clean or "λεωφ" in addr_clean:
             return False
         for alias in aliases:
             norm_alias = strip_accents(alias)
-            # Use negative lookbehind and lookahead to match full word forms and exclude "κηφισιας" / "kifisias"
             pattern = rf"(?<![a-zα-ω]){re.escape(norm_alias)}(?![ςs\w])"
             if re.search(pattern, addr_clean):
                 return True
@@ -741,7 +716,7 @@ def compute_scraped_market_benchmarks(
         "sizeTiers": {}
     }
 
-    # Load active scraped listings (Spitogatos detailed listings)
+    # Load active scraped listings
     detailed_dfs = []
     spito_det = directory / "spitogatos_athens_listings.csv"
     if spito_det.exists():
@@ -778,7 +753,7 @@ def compute_scraped_market_benchmarks(
         else:
             combined_df["clean_area"] = pd.Series(dtype=float)
 
-        # Drop rows missing clean_ppm2; also drop rows where clean_area is invalid when area is available,
+        # Drop rows missing clean_ppm2, also drop rows where clean_area is invalid when area is available,
         # to prevent NaN areas from polluting area-weighted metrics in the MEASURED threshold.
         drop_cols = ["clean_ppm2", "clean_area"] if area_col else ["clean_ppm2"]
         detailed_valid = combined_df.dropna(subset=drop_cols)
@@ -829,11 +804,11 @@ def compute_scraped_market_benchmarks(
                         "isMeasured": True
                     }
                 elif cnt > 0 and ptype in type_stats:
-                    # For small samples (<5), retain robust domain prior price while updating observation count
+                    # For small samples (<5), retain domain prior price while updating observation count
                     type_stats[ptype]["count"] = cnt
                     type_stats[ptype]["sampleCount"] = cnt
 
-        # Neighborhood / Area benchmarks (ratio computed strictly against SAME detailed dataset mean)
+        # Neighborhood / Area benchmarks (ratio computed against SAME detailed dataset mean)
         if "address" in detailed_valid.columns:
             detailed_valid = detailed_valid.copy()
             detailed_valid["address_clean"] = detailed_valid["address"].apply(strip_accents)
@@ -859,17 +834,14 @@ def compute_scraped_market_benchmarks(
     return benchmarks
 
 
-# 4. End-to-End Prediction Model Generation & Export
+# End-to-End Prediction Model Generation & Export
 def generate_price_prediction_model(
     history_filepath: Optional[str | Path] = None,
     data_dir: Optional[Path] = None,
     output_filepath: Optional[str | Path] = None,
     df_hist: Optional[pd.DataFrame] = None
 ) -> Dict[str, Any]:
-    """
-    Fits Auto-ARIMA on historical rent data (Spitogatos), aggregates market benchmarks from scraped listings,
-    and produces a comprehensive prediction artifact for the Spring Boot backend and UI.
-    """
+    """Fits Auto-ARIMA on historical rent history and aggregates scraped listing benchmarks."""
     if df_hist is None:
         df_hist = load_historical_data(history_filepath)
 
@@ -934,7 +906,7 @@ def generate_price_prediction_model(
     return model_payload
 
 
-# 5. Price Suggestion Algorithm (Micro-Adjustments Engine)
+# Price Suggestion Algorithm
 def calculate_price_suggestion(
     size_m2: float,
     property_type: str = "APARTMENT",
@@ -946,10 +918,10 @@ def calculate_price_suggestion(
     model_data: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
-    Computes a tailored rent price suggestion for an owner given property features,
-    synthesizing the Auto-ARIMA time series prediction and scraped market benchmarks.
-    Incorporates size tier (with studio double-counting protection), floor, construction era,
-    layout (bedrooms), bathrooms, and empirical neighborhood adjustments from the same dataset.
+    Computes a rent price suggestion from property features, the Auto-ARIMA forecast,
+    and scraped market benchmarks.
+
+    Applies size tier, floor, construction era, layout (bedrooms), bathrooms, and neighborhood adjustments.
     """
     if size_m2 <= 0:
         raise ValueError("size_m2 must be greater than 0")
@@ -1203,7 +1175,7 @@ def main():
 
     args = parser.parse_args()
 
-    # Serve price suggestions directly without loading/parsing historical CSVs
+    # Serve price suggestions from the cached model without parsing historical CSVs
     if args.suggest:
         if not args.size:
             print("Error: --size is required when using --suggest")
@@ -1226,7 +1198,7 @@ def main():
         evaluate_arima_backtest(df, city_name="Athens")
         return
 
-    # Default flow: Run ARIMA forecast on active historical data, plot, and export JSON
+    # Forecast ARIMA for each city, then export the model JSON
     for city in df["city"].unique():
         forecast_city_rent(df, city)
 
