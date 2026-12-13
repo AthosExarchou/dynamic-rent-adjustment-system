@@ -183,6 +183,9 @@ def generate_forecast(
     a future observation, including forecast-error variance), not confidence intervals
     for the conditional mean.
     """
+    if periods < 1:
+        raise ValueError(f"periods must be at least 1 quarter (got {periods}).")
+
     forecasts, conf_int = model.predict(n_periods=periods, return_conf_int=True, alpha=0.05)
     forecast_index = pd.date_range(start=last_date, periods=periods + 1, freq="QS-JAN")[1:]
 
@@ -383,6 +386,8 @@ def main() -> None:
     parser.add_argument("--summary", action="store_true", help="Print forecast metrics table to console")
 
     args = parser.parse_args()
+    if args.periods < 1:
+        parser.error(f"--periods must be at least 1 quarter (got {args.periods}).")
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
 
     if args.no_update:
