@@ -6,93 +6,11 @@ This document outlines the deployment workflow and infrastructure setup for the 
 
 ### Diagram A: Production Deployment Architecture (OCI)
 
-```mermaid
-flowchart TB
-    %% Theme-Agnostic Styling
-    classDef external fill:none,stroke:#8b949e,stroke-width:2px
-    classDef cloud fill:none,stroke:#64748b,stroke-width:2px
-    classDef proxy fill:none,stroke:#3b82f6,stroke-width:2px
-    classDef app fill:none,stroke:#10b981,stroke-width:2px
-    classDef db fill:none,stroke:#f59e0b,stroke-width:2px
-    classDef cicd fill:none,stroke:#ef4444,stroke-width:2px
-
-    User["User / Browser"]:::external
-    GitHub["GitHub Repository"]:::external
-
-    subgraph OCI["Oracle Cloud Infrastructure (OCI)"]
-        subgraph Compute["OCI Compute Instance (Oracle Linux 9)"]
-            Jenkins["Jenkins<br/>CI/CD"]:::cicd
-
-            subgraph Docker["Docker Engine"]
-                Nginx["Nginx<br/>Reverse Proxy"]:::proxy
-                Frontend["Frontend Build Container<br/>React"]:::app
-                Backend["Backend Container<br/>Spring Boot"]:::app
-                PostgreSQL["PostgreSQL Container"]:::db
-            end
-        end
-    end
-
-    style OCI fill:none,stroke:#64748b,stroke-width:2px
-    style Compute fill:none,stroke:#64748b,stroke-width:2px
-    style Docker fill:none,stroke:#3b82f6,stroke-width:2px,stroke-dasharray:5 5
-
-    User -->|"HTTP / HTTPS"| Nginx
-    Nginx -->|"/"| Frontend
-    Nginx -->|"/api"| Backend
-    Backend -->|"SQL"| PostgreSQL
-
-    GitHub -->|"Webhook"| Jenkins
-    Jenkins -->|"Checkout source"| GitHub
-    Jenkins -->|"Build, test & deploy"| Docker
-```
+![Production Deployment Architecture](<../diagrams/Αρχιτεκτονική Ανάπτυξης σε Περιβάλλον Παραγωγής.png>)
 
 ### Diagram B: Local Deployment / Reproducible Environment (Vagrant)
 
-```mermaid
-flowchart TB
-%% Theme-Agnostic Styling
-classDef external fill:none,stroke:#8b949e,stroke-width:2px
-classDef infra fill:none,stroke:#64748b,stroke-width:2px
-classDef proxy fill:none,stroke:#3b82f6,stroke-width:2px
-classDef app fill:none,stroke:#10b981,stroke-width:2px
-classDef db fill:none,stroke:#f59e0b,stroke-width:2px
-classDef cicd fill:none,stroke:#ef4444,stroke-width:2px
-
-    User["User / Browser"]:::external
-    GitHub["GitHub Repository"]:::external
-
-    subgraph Host["Developer Machine"]
-        Vagrant["Vagrant<br/>VM provisioning"]:::infra
-
-        subgraph VM["Ubuntu Virtual Machine"]
-            Jenkins["Jenkins<br/>CI/CD"]:::cicd
-
-            subgraph Docker["Docker Engine"]
-                Nginx["Nginx<br/>Reverse Proxy"]:::proxy
-                Frontend["Frontend Build Container<br/>React"]:::app
-                Backend["Backend Container<br/>Spring Boot"]:::app
-                PostgreSQL["PostgreSQL Container"]:::db
-            end
-        end
-    end
-
-    %% Apply wireframe styles to subgraphs
-    style Host fill:none,stroke:#94a3b8,stroke-width:2px
-    style VM fill:none,stroke:#64748b,stroke-width:2px
-    style Docker fill:none,stroke:#3b82f6,stroke-width:2px,stroke-dasharray: 5 5
-
-    %% Connections
-    User -->|"HTTP / HTTPS"| Nginx
-    Nginx -->|"/"| Frontend
-    Nginx -->|"/api"| Backend
-    Backend -->|"SQL"| PostgreSQL
-
-    GitHub -->|"Webhook"| Jenkins
-    Jenkins -->|"Checkout source"| GitHub
-    Jenkins -->|"Build, test & deploy"| Docker
-
-    Vagrant -->|"Create & provision"| VM
-```
+![Local Deployment - Reproducible Environment](<../diagrams/Τοπική Ανάπτυξη - Αναπαραγώγιμο Περιβάλλον.png>)
 
 ## 2. Prerequisites
 
@@ -210,7 +128,7 @@ containing stages for Backend Tests, Frontend Tests and Lint, Docker Image Build
 Follow the step-by-step instructions in [Section 4: Steps to Run Vagrant Environment](#steps-to-run-vagrant-environment).
 
 ### Production Setup (OCI)
-In production (Oracle Cloud), Jenkins runs as a native system service on the Ubuntu host (not inside Vagrant or Docker). The setup steps are similar, but you access Jenkins via the server's designated port and retrieve the initial password directly from `/var/lib/jenkins/secrets/initialAdminPassword` on the host.
+In production (Oracle Cloud), Jenkins runs as a native system service on the Oracle Linux host (not inside Vagrant or Docker). The setup steps are similar, but you access Jenkins via the server's designated port and retrieve the initial password directly from `/var/lib/jenkins/secrets/initialAdminPassword` on the host.
 
 ### Scraper → Backend Authentication
 
