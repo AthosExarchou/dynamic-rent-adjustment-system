@@ -68,7 +68,6 @@ analytics/outputs/*
 analytics/failed_payloads/
 uploads/
 backend/uploads/
-diagrams/
 
 # Scraper logs
 analytics/*.log
