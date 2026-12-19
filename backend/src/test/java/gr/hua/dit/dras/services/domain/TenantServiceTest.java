@@ -310,10 +310,11 @@ public class TenantServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw IllegalStateException when creating duplicate tenant profile")
+    @DisplayName("Should throw IllegalStateException when creating duplicate tenant profile for active tenant")
     void shouldThrowWhenCreatingDuplicateTenantProfile() {
         User user = new User();
         ReflectionTestUtils.setField(user, "id", 1);
+        user.setRoles(new HashSet<>(Set.of(new Role("TENANT"))));
         when(userService.getUser(1)).thenReturn(user);
         when(tenantRepository.findByUserId(1)).thenReturn(Optional.of(new Tenant()));
 
@@ -321,6 +322,29 @@ public class TenantServiceTest {
                 1, "John", "Doe", "1234567890"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("User already has a Tenant profile");
+    }
+
+    @Test
+    @DisplayName("Should reject reuse of existing tenant profile after TENANT role was removed")
+    void shouldRejectExistingProfileWhenTenantRoleWasRemoved() {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1);
+        user.setRoles(new HashSet<>());
+
+        Tenant existing = new Tenant("Jane", "Doe", "0987654321");
+        ReflectionTestUtils.setField(existing, "id", 7);
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(tenantRepository.findByUserId(1)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> tenantService.createTenantForUser(
+                1, "John", "Smith", "1234567890"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("TENANT role was removed by an administrator");
+
+        assertThat(user.getRoles()).isEmpty();
+        verify(tenantRepository, never()).save(any());
+        verify(userService, never()).updateUser(any());
     }
 
     @Test

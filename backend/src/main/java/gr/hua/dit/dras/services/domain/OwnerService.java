@@ -69,6 +69,13 @@ public class OwnerService {
         User user = userService.getUser(userId); // fetches user by ID
 
         ownerRepository.findByUserId(userId).ifPresent(o -> {
+            boolean hasOwnerRole = user.getRoles().stream()
+                    .anyMatch(role -> "OWNER".equals(role.getName()));
+            if (!hasOwnerRole) {
+                throw new IllegalStateException(
+                        "Your OWNER role was removed by an administrator. Contact an administrator to restore it."
+                );
+            }
             throw new IllegalStateException("User already has an Owner profile");
         });
 

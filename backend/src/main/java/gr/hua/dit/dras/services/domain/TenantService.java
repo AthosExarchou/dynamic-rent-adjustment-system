@@ -96,11 +96,19 @@ public class TenantService {
 
         User user = userService.getUser(userId); // fetches user by ID
 
-        tenantRepository.findByUserId(userId).ifPresent(t -> {
+        Optional<Tenant> existingTenant = tenantRepository.findByUserId(userId);
+        if (existingTenant.isPresent()) {
+            boolean hasTenantRole = user.getRoles().stream()
+                    .anyMatch(role -> "TENANT".equals(role.getName()));
+            if (!hasTenantRole) {
+                throw new IllegalStateException(
+                        "Your TENANT role was removed by an administrator. Contact an administrator to restore it."
+                );
+            }
             throw new IllegalStateException(
                     "User already has a Tenant profile"
             );
-        });
+        }
 
         Tenant tenant = new Tenant();
         tenant.setFirstName(firstName);

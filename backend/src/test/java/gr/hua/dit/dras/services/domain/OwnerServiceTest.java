@@ -113,8 +113,9 @@ class OwnerServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw if User already has an Owner profile")
+    @DisplayName("Should throw if active Owner already has an Owner profile")
     void shouldThrowIfUserAlreadyHasOwnerProfile() {
+        testUser.setRoles(java.util.Set.of(ownerRole));
         when(userService.getUser(1)).thenReturn(testUser);
         when(ownerRepository.findByUserId(1)).thenReturn(Optional.of(testOwner));
 
@@ -124,6 +125,23 @@ class OwnerServiceTest {
                 .hasMessageContaining("User already has an Owner profile");
 
         verify(ownerRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should reject registration when OWNER role was removed by admin")
+    void shouldRejectExistingOwnerProfileWhenOwnerRoleWasRemoved() {
+        testUser.setRoles(new java.util.HashSet<>());
+        when(userService.getUser(1)).thenReturn(testUser);
+        when(ownerRepository.findByUserId(1)).thenReturn(Optional.of(testOwner));
+
+        assertThatThrownBy(() -> ownerService.createOwnerForUser(
+                1, "John", "Doe", "1234567890"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("OWNER role was removed by an administrator");
+
+        assertThat(testUser.getRoles()).isEmpty();
+        verify(ownerRepository, never()).save(any());
+        verify(userService, never()).updateUser(any());
     }
 
     @Test
