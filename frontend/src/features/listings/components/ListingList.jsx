@@ -35,7 +35,7 @@ import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../
 const PAGE_SIZE = 9;
 
 export default function ListingList() {
-  const { isAuthenticated, roles } = useAuth();
+  const { isAuthenticated, user, roles } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
@@ -200,6 +200,12 @@ export default function ListingList() {
 
   const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
   const isOwner = isAuthenticated && roles.includes('OWNER') && !roles.includes('ADMIN');
+  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked
+  const canApplyToListing = (listing) => (
+    isAuthenticated
+    && !roles.includes('ADMIN')
+    && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
+  );
 
   return (
     <div className={styles.container}>
@@ -304,7 +310,7 @@ export default function ListingList() {
                   <Link to={`/listings/${l.id}`} state={{ from: detailFrom }} className={`${styles.btn} ${styles.btnOutlinePrimary} ${styles.actionBtn}`}>
                     <Search size={16} /> View Details
                   </Link>
-                  {isUserOnly && (
+                  {canApplyToListing(l) && (
                     rentingListingId === Number(l.id) ? (
                       <span className={`${styles.btn} ${styles.btnApplied} ${styles.actionBtn}`} style={{ backgroundColor: '#198754', borderColor: '#198754' }} title="You are currently renting this property">
                         <Check size={16} /> Renting

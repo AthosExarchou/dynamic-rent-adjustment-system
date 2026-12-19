@@ -58,7 +58,13 @@ export default function FavouritesPage() {
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
   const [platformAvgPricePerM2, setPlatformAvgPricePerM2] = useState(null);
 
-  const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
+  // Owners can rent other owners' properties; only admins and the listing's
+  // own owner are blocked.
+  const canApplyToListing = (listing) => (
+    isAuthenticated
+    && !roles.includes('ADMIN')
+    && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
+  );
 
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
 
@@ -441,7 +447,7 @@ export default function FavouritesPage() {
                     <Search size={16} /> View Details
                   </Link>
 
-                  {isUserOnly && (
+                  {canApplyToListing(listing) && (
                     listing.external ? (
                       <span className={styles.externalBadge}>
                         External listing
