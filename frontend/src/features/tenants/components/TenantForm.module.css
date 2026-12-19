@@ -292,7 +292,7 @@
   font-size: 0.95rem;
   background-color: var(--background-paper);
   color: var(--text-primary);
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   font-family: inherit;
   resize: vertical;
   min-height: 90px;
