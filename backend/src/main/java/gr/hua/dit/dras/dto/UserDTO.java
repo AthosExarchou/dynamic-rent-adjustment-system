@@ -23,6 +23,8 @@ public class UserDTO {
     private LocalDateTime lastLogin;
     private LocalDateTime passwordChangedAt;
     private boolean isSystem;
+    private boolean hasOwnerProfile;
+    private boolean hasTenantProfile;
 
     public UserDTO() {}
 
@@ -65,6 +67,8 @@ public class UserDTO {
         this.lastLogin = user.getLastLogin();
         this.passwordChangedAt = user.getPasswordChangedAt();
         this.isSystem = owner != null && owner.isSystemOwner();
+        this.hasOwnerProfile = owner != null;
+        this.hasTenantProfile = tenant != null;
     }
 
     public Integer getId() {
@@ -126,5 +130,17 @@ public class UserDTO {
     }
     public void setIsSystem(boolean isSystem) {
         this.isSystem = isSystem;
+    }
+    public boolean getHasOwnerProfile() {
+        return hasOwnerProfile;
+    }
+    public void setHasOwnerProfile(boolean hasOwnerProfile) {
+        this.hasOwnerProfile = hasOwnerProfile;
+    }
+    public boolean getHasTenantProfile() {
+        return hasTenantProfile;
+    }
+    public void setHasTenantProfile(boolean hasTenantProfile) {
+        this.hasTenantProfile = hasTenantProfile;
     }
 }

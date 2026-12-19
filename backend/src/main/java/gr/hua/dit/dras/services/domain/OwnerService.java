@@ -141,19 +141,6 @@ public class OwnerService {
                 );
 
         listing.setOwner(owner);
-
-        User ownerUser = owner.getUser();
-
-        Role ownerRole = roleRepository.findByName("OWNER")
-                .orElseThrow(() ->
-                        new IllegalStateException("OWNER role not found in database")
-                );
-
-        if (!ownerUser.getRoles().contains(ownerRole)) {
-            ownerUser.getRoles().add(ownerRole);
-            userService.updateUser(ownerUser); // saves the user
-            userService.refreshAuthenticationRoles(ownerUser);
-        }
         listingRepository.save(listing);
     }
 

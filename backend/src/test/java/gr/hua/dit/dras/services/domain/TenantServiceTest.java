@@ -426,7 +426,19 @@ public class TenantServiceTest {
     }
 
     @Test
+    void getTenantApplicationsInfo_RoleRevoked_ThrowsAccessDenied() {
+        when(userService.currentUserHasRole("TENANT")).thenReturn(false);
+
+        assertThatThrownBy(() -> tenantService.getTenantApplicationsInfo())
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("Tenant access has been revoked");
+
+        verifyNoInteractions(tenantRepository);
+    }
+
+    @Test
     void getTenantApplicationsInfo_UserNotTenant_ReturnsEmpty() {
+        when(userService.currentUserHasRole("TENANT")).thenReturn(true);
         when(userService.getCurrentUserId()).thenReturn(1);
         when(tenantRepository.findByUserId(1)).thenReturn(Optional.empty());
 
@@ -442,6 +454,7 @@ public class TenantServiceTest {
 
     @Test
     void getTenantApplicationsInfo_UserIsTenant_ReturnsApplicationsInfo() {
+        when(userService.currentUserHasRole("TENANT")).thenReturn(true);
         when(userService.getCurrentUserId()).thenReturn(1);
 
         Listing listing1 = new Listing();
@@ -476,6 +489,7 @@ public class TenantServiceTest {
     @Test
     @DisplayName("Tenant listing summaries use the filtered first image")
     void getTenantApplicationsInfo_FiltersListingImage() {
+        when(userService.currentUserHasRole("TENANT")).thenReturn(true);
         when(userService.getCurrentUserId()).thenReturn(1);
 
         Listing listing = new Listing();

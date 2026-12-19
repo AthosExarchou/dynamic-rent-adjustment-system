@@ -31,6 +31,7 @@ import { FavouriteButton } from '../../favourites';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
 import { getBackLabel } from '../../../shared/utils/routeUtils';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
+import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import { LocationMap } from '../../../shared/components/Map';
 import styles from './ListingDetail.module.css';
 import PriceDropIndicator, { computeAvgPricePerM2 } from './PriceDropIndicator';
@@ -70,7 +71,7 @@ export default function ListingDetail() {
 
   useEffect(() => {
     let active = true;
-    if (isAuthenticated && roles.includes('USER')) {
+    if (isAuthenticated && roles.includes('TENANT')) {
       apiClient('/tenant/applications')
         .then(data => {
           if (!active) return;
@@ -212,8 +213,16 @@ export default function ListingDetail() {
   );
 
   const isOwnListing = listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id;
-  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked
-  const canApply = isAuthenticated && !roles.includes('ADMIN') && !isOwnListing;
+  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked.
+  // Users whose TENANT role was revoked keep their tenant profile but lose apply access.
+  const canApply = isAuthenticated
+    && !roles.includes('ADMIN')
+    && (roles.includes('TENANT') || !user?.hasTenantProfile)
+    && !isOwnListing;
+  const tenantAccessRevoked = isAuthenticated
+    && !roles.includes('ADMIN')
+    && user?.hasTenantProfile
+    && !roles.includes('TENANT');
   const canEdit = (user?.id != null && listing?.owner?.userId === user.id) || roles.includes('ADMIN');
   const currentImageSrc = hasImages
     ? (getImageUrl(rawImages[activeImageIndex]) || DEFAULT_LISTING_IMAGE)
@@ -456,6 +465,12 @@ export default function ListingDetail() {
           )}
 
           <div className={styles.actionsSection}>
+            {tenantAccessRevoked && (
+              <div className={styles.revokedNotice}>
+                <RoleAccessNotice role="TENANT" compact />
+              </div>
+            )}
+
             <FavouriteButton listing={listing} variant="button" showText={true} />
 
             {canEdit && !listing.rented && listing.status !== 'RENTED' && (

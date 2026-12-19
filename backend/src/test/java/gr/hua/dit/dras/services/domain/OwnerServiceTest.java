@@ -145,17 +145,16 @@ class OwnerServiceTest {
     }
 
     @Test
-    @DisplayName("Should assign Owner to Listing and ensure user has role")
+    @DisplayName("Should assign Owner to Listing without restoring a revoked OWNER role")
     void shouldAssignOwnerToListing() {
         when(listingRepository.findById(100)).thenReturn(Optional.of(testListing));
-
-        when(roleRepository.findByName("OWNER")).thenReturn(Optional.of(ownerRole));
 
         ownerService.assignOwnerToListing(100, testOwner);
 
         assertThat(testListing.getOwner()).isEqualTo(testOwner);
-        assertThat(testUser.getRoles()).contains(ownerRole);
-        verify(userService).updateUser(testUser);
+        assertThat(testUser.getRoles()).isEmpty();
+        verify(userService, never()).updateUser(any());
+        verifyNoInteractions(roleRepository);
         verify(listingRepository).save(testListing);
     }
 

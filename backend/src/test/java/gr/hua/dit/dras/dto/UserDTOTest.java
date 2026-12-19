@@ -152,6 +152,23 @@ class UserDTOTest {
     }
 
     @Test
+    void exposesProfilePresenceFlags() {
+        User withOwner = user();
+        withOwner.setOwner(new Owner("John", "Owner", "+123456789", false));
+        User withTenant = user();
+        withTenant.setTenant(new Tenant("Jane", "Tenant", "+123456789"));
+
+        assertAll(
+                () -> assertTrue(new UserDTO(withOwner).getHasOwnerProfile()),
+                () -> assertFalse(new UserDTO(withOwner).getHasTenantProfile()),
+                () -> assertFalse(new UserDTO(withTenant).getHasOwnerProfile()),
+                () -> assertTrue(new UserDTO(withTenant).getHasTenantProfile()),
+                () -> assertFalse(new UserDTO(user()).getHasOwnerProfile()),
+                () -> assertFalse(new UserDTO(user()).getHasTenantProfile())
+        );
+    }
+
+    @Test
     void systemFlagComesFromOwner() {
         User systemUser = user();
         systemUser.setOwner(new Owner("System", "Owner", "+123456789", true));

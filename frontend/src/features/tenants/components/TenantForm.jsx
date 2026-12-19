@@ -11,7 +11,7 @@ import styles from './TenantForm.module.css';
 
 export default function TenantForm() {
   const { listingId } = useParams();
-  const { roles, refreshUser } = useAuth();
+  const { user, roles, refreshUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -37,6 +37,7 @@ export default function TenantForm() {
   };
 
   const isTenant = roles.includes('TENANT');
+  const tenantAccessRevoked = Boolean(user?.hasTenantProfile && !isTenant);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -156,6 +157,19 @@ export default function TenantForm() {
               <div>
                 <strong style={{ display: 'block', marginBottom: '0.25rem' }}>External Listing</strong>
                 <span>Imported from an external source. Applications are not accepted through DRAS.</span>
+                <div style={{ marginTop: '0.75rem' }}>
+                  <Link to={returnTo} className={styles.backLinkBtn}>
+                    {returnLabel}
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : tenantAccessRevoked ? (
+            <div className={`${styles.alert} ${styles.alertDanger}`}>
+              <Info size={22} style={{ flexShrink: 0, marginTop: '2px' }} />
+              <div>
+                <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Tenant Access Revoked</strong>
+                <span>Your TENANT role was removed by an administrator. Contact an administrator to restore it.</span>
                 <div style={{ marginTop: '0.75rem' }}>
                   <Link to={returnTo} className={styles.backLinkBtn}>
                     {returnLabel}

@@ -299,6 +299,11 @@
   margin-top: 3rem;
 }
 
+.revokedNotice {
+  flex-basis: 100%;
+  width: 100%;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

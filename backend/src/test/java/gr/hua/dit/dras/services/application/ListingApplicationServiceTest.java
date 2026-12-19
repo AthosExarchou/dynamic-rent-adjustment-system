@@ -7,7 +7,6 @@ import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.model.enums.PropertyType;
 import gr.hua.dit.dras.model.enums.RentalDuration;
-import gr.hua.dit.dras.repositories.RoleRepository;
 import gr.hua.dit.dras.repositories.ListingApplicationRepository;
 import gr.hua.dit.dras.services.domain.*;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
@@ -43,8 +42,6 @@ class ListingApplicationServiceTest {
     private TenantService tenantService;
     @Mock
     private UserService userService;
-    @Mock
-    private RoleRepository roleRepository;
     @Mock
     private EmailService emailService;
     @Mock
@@ -205,16 +202,17 @@ class ListingApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Should approve tenant application, reject other applicants, grant role, and notify")
+    @DisplayName("Should approve tenant application, reject other applicants, and notify")
     void shouldApproveTenantApplication() {
         User ownerUser = new User();
         ReflectionTestUtils.setField(ownerUser, "id", 1);
         ownerUser.setRoles(Set.of(new Role("OWNER")));
 
+        Role tenantRole = new Role("TENANT");
         User tenantUser = new User();
         ReflectionTestUtils.setField(tenantUser, "id", 2);
         tenantUser.setEmail("tenant@test.com");
-        tenantUser.setRoles(new HashSet<>());
+        tenantUser.setRoles(new HashSet<>(Set.of(tenantRole)));
 
         User rejectedUser = new User();
         ReflectionTestUtils.setField(rejectedUser, "id", 3);
@@ -238,12 +236,9 @@ class ListingApplicationServiceTest {
         listing.addApplicant(approvedTenant);
         listing.addApplicant(rejectedTenant);
 
-        Role tenantRole = new Role("TENANT");
-
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(ownerUser));
         when(listingService.getListing(100)).thenReturn(listing);
         when(tenantService.getTenant(5)).thenReturn(approvedTenant);
-        when(roleRepository.findByName("TENANT")).thenReturn(Optional.of(tenantRole));
 
         listingApplicationService.approveTenantApplication(100, 5);
 
@@ -253,11 +248,52 @@ class ListingApplicationServiceTest {
         assertThat(rejectedTenant.getAppliedListings()).doesNotContain(listing);
         assertThat(tenantUser.getRoles()).contains(tenantRole);
         verify(listingService).validateListingModificationRights(listing, ownerUser);
-        verify(userService).updateUser(tenantUser);
+        verify(userService, never()).updateUser(any());
         verify(emailService).sendEmailNotification(
                 "tenant@test.com", "Approved Tenant", listing, "tenantApproval");
         verify(emailService).sendEmailNotification(
                 "rejected@test.com", "Rejected Tenant", listing, "listingRentedToSomeoneElse");
+    }
+
+    @Test
+    @DisplayName("Should reject approval when applicant TENANT role was revoked")
+    void shouldRejectApprovalWhenTenantRoleWasRevoked() {
+        User ownerUser = new User();
+        ReflectionTestUtils.setField(ownerUser, "id", 1);
+        ownerUser.setRoles(Set.of(new Role("OWNER")));
+
+        User revokedTenantUser = new User();
+        ReflectionTestUtils.setField(revokedTenantUser, "id", 2);
+        revokedTenantUser.setEmail("tenant@test.com");
+        revokedTenantUser.setRoles(new HashSet<>(Set.of(new Role("USER"))));
+
+        Owner owner = new Owner();
+        owner.setUser(ownerUser);
+
+        Tenant revokedTenant = new Tenant("Revoked", "Tenant", "1234567890");
+        ReflectionTestUtils.setField(revokedTenant, "id", 5);
+        revokedTenant.setUser(revokedTenantUser);
+
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 100);
+        listing.setStatus(ListingStatus.APPROVED);
+        listing.setOwner(owner);
+        listing.addApplicant(revokedTenant);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(ownerUser));
+        when(listingService.getListing(100)).thenReturn(listing);
+        when(tenantService.getTenant(5)).thenReturn(revokedTenant);
+
+        assertThatThrownBy(() -> listingApplicationService.approveTenantApplication(100, 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("TENANT role was removed");
+
+        assertThat(listing.getTenant()).isNull();
+        assertThat(revokedTenantUser.getRoles())
+                .extracting(Role::getName)
+                .containsExactly("USER");
+        verify(userService, never()).updateUser(any());
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
     }
 
     @Test
@@ -308,8 +344,6 @@ class ListingApplicationServiceTest {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
         when(userService.isUserOwner()).thenReturn(true);
         when(ownerService.getOwner(null)).thenReturn(testOwner);
-        when(listingService.isFirstListing(testOwner)).thenReturn(true);
-        when(roleRepository.findByName("OWNER")).thenReturn(Optional.of(new Role("OWNER")));
 
         Listing newListing = new Listing();
         newListing.setTitle("New Property");
@@ -507,6 +541,6 @@ class ListingApplicationServiceTest {
                 .hasMessage("This listing is imported from an external source and cannot be rented through the platform.");
 
         assertThat(testListing.getTenant()).isNull();
-        verifyNoInteractions(emailService, listingApplicationRepository, roleRepository);
+        verifyNoInteractions(emailService, listingApplicationRepository);
     }
 }

@@ -116,7 +116,7 @@ export const router = createBrowserRouter([
       { path: 'listings/new', element: <ProtectedRoute requiredRole="OWNER">{withSuspense(ListingFormRoute)}</ProtectedRoute> },
       { path: 'listings/edit/:listingId', element: <ProtectedRoute requiredRole={['OWNER', 'ADMIN']}>{withSuspense(ListingFormRoute)}</ProtectedRoute> },
       { path: 'tenant/rent/:listingId', element: <ProtectedRoute>{withSuspense(TenantForm)}</ProtectedRoute> },
-      { path: 'my-applications', element: <ProtectedRoute requiredRole={['USER', 'TENANT']}>{withSuspense(MyApplications)}</ProtectedRoute> },
+      { path: 'my-applications', element: <ProtectedRoute requiredRole="TENANT">{withSuspense(MyApplications)}</ProtectedRoute> },
 
       // Owner Routes
       { path: 'my-listings', element: <ProtectedRoute requiredRole="OWNER">{withSuspense(MyListings)}</ProtectedRoute> },

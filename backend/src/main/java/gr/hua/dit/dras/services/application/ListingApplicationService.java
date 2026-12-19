@@ -50,7 +50,6 @@ public class ListingApplicationService {
     private final OwnerService ownerService;
     private final TenantService tenantService;
     private final UserService userService;
-    private final RoleRepository roleRepository;
     private final EmailService emailService;
     private final ListingApplicationRepository listingApplicationRepository;
     private final ListingImagePolicy imagePolicy;
@@ -61,7 +60,6 @@ public class ListingApplicationService {
             OwnerService ownerService,
             TenantService tenantService,
             UserService userService,
-            RoleRepository roleRepository,
             EmailService emailService,
             ListingApplicationRepository listingApplicationRepository,
             ListingImagePolicy imagePolicy,
@@ -71,7 +69,6 @@ public class ListingApplicationService {
         this.ownerService = ownerService;
         this.tenantService = tenantService;
         this.userService = userService;
-        this.roleRepository = roleRepository;
         this.emailService = emailService;
         this.listingApplicationRepository = listingApplicationRepository;
         this.imagePolicy = imagePolicy;
@@ -162,8 +159,6 @@ public class ListingApplicationService {
         listing.setStatus(ListingStatus.PENDING);
         listing.setTenant(null);
         listing.setExternal(false);
-
-        assignOwnerRoleIfFirstListing(owner, session);
 
         listingService.saveListing(listing);
         ownerService.assignOwnerToListing(listing.getId(), owner);
@@ -280,23 +275,6 @@ public class ListingApplicationService {
                         "listingResubmittedAdmin"
                 ));
             }
-        }
-    }
-
-    private void assignOwnerRoleIfFirstListing(Owner owner, HttpSession session) {
-
-        if (!listingService.isFirstListing(owner)) return;
-
-        User user = owner.getUser();
-
-        Role ownerRole = roleRepository.findByName("OWNER")
-                .orElseThrow(() ->
-                        new IllegalStateException("Role 'OWNER' not found"));
-
-        if (!user.getRoles().contains(ownerRole)) {
-            user.getRoles().add(ownerRole);
-            userService.updateUser(user);
-            userService.refreshAuthenticationRoles(user);
         }
     }
 
@@ -488,6 +466,13 @@ public class ListingApplicationService {
 
     private void performTenantAssignment(Listing listing, Tenant approvedTenant) {
 
+        User tenantUser = approvedTenant.getUser();
+        if (tenantUser == null || tenantUser.getRoles() == null
+                || tenantUser.getRoles().stream().noneMatch(role -> "TENANT".equals(role.getName()))) {
+            throw new IllegalStateException(
+                    "Applicant's TENANT role was removed by an administrator.");
+        }
+
         /* Execute Domain Behavior */
         List<Tenant> rejectedApplicants = listing.rentTo(approvedTenant);
 
@@ -506,24 +491,6 @@ public class ListingApplicationService {
                         "listingRentedToSomeoneElse"
                 ));
             }
-        }
-
-        grantPlatformAccessRole(approvedTenant.getUser(), "TENANT");
-    }
-
-    private void grantPlatformAccessRole(User user, String roleName) {
-
-        if (user == null) {
-            return;
-        }
-
-        Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new IllegalStateException(roleName + " role not found"));
-
-        if (!user.getRoles().contains(role)) {
-            user.getRoles().add(role);
-            userService.updateUser(user);
-            userService.refreshAuthenticationRoles(user);
         }
     }
 

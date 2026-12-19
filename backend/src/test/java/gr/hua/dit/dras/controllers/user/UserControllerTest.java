@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.validation.BindingResult;
 
@@ -43,6 +44,8 @@ public class UserControllerTest {
     private EmailService emailService;
     @Mock
     private UserApplicationService userApplicationService;
+    @Mock
+    private SessionRegistry sessionRegistry;
 
     @Mock
     private BindingResult bindingResult;
@@ -163,6 +166,7 @@ public class UserControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertFalse(user.getRoles().contains(role));
         verify(userService).updateUser(user);
+        verify(sessionRegistry).getAllPrincipals();
     }
 
     @Test
@@ -181,6 +185,7 @@ public class UserControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertTrue(user.getRoles().contains(role));
         verify(userService).updateUser(user);
+        verify(sessionRegistry).getAllPrincipals();
     }
 
     @Test

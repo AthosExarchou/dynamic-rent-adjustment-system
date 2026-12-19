@@ -14,6 +14,7 @@ export default function OwnerForm() {
   const toast = useToast();
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
   const [loading, setLoading] = useState(false);
+  const ownerAccessRevoked = Boolean(user?.hasOwnerProfile && !roles?.includes('OWNER'));
 
   React.useEffect(() => {
     if (roles?.includes('OWNER')) {
@@ -57,6 +58,13 @@ export default function OwnerForm() {
         </div>
 
         <div className={styles.body}>
+          {ownerAccessRevoked ? (
+            <div className={`${styles.alert} ${styles.alertDanger}`}>
+              <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Owner Access Revoked</strong>
+              <span>Your OWNER role was removed by an administrator. Contact an administrator to restore it.</span>
+            </div>
+          ) : (
+          <>
           <div className={styles.sectionNotice}>
             <p>Register as a property owner on DRAS to create and manage property listings.</p>
           </div>
@@ -126,6 +134,8 @@ export default function OwnerForm() {
               </button>
             </div>
           </form>
+          </>
+          )}
         </div>
       </div>
     </div>

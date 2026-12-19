@@ -26,6 +26,7 @@ import { useToast } from '../../../shared/components/Toast';
 import { Pagination } from '../../../shared/components/Pagination';
 import { Select } from '../../../shared/components/Select';
 import apiClient from '../../../shared/api/client';
+import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import styles from './FavouritesPage.module.css';
 
 const PAGE_SIZE = 9;
@@ -59,12 +60,18 @@ export default function FavouritesPage() {
   const [platformAvgPricePerM2, setPlatformAvgPricePerM2] = useState(null);
 
   // Owners can rent other owners' properties; only admins and the listing's
-  // own owner are blocked.
+  // own owner are blocked. Users whose TENANT role was revoked keep their
+  // tenant profile but lose apply access.
   const canApplyToListing = (listing) => (
     isAuthenticated
     && !roles.includes('ADMIN')
+    && (roles.includes('TENANT') || !user?.hasTenantProfile)
     && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
   );
+  const tenantAccessRevoked = isAuthenticated
+    && !roles.includes('ADMIN')
+    && user?.hasTenantProfile
+    && !roles.includes('TENANT');
 
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
 
@@ -262,6 +269,9 @@ export default function FavouritesPage() {
           </div>
         </div>
       )}
+
+      {/* Revoked Tenant Role Notice */}
+      {tenantAccessRevoked && <RoleAccessNotice role="TENANT" />}
 
       {/* Controls Bar */}
       {favourites.length > 0 && (

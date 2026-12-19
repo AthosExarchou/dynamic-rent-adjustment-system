@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../auth';
 import { UserCircle, Shield, Settings, Key, Trash2, Briefcase, Calendar, Clock, Lock } from 'lucide-react';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
+import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import UserAvatar from '../../../shared/components/UserAvatar';
 import styles from './Profile.module.css';
 
@@ -19,6 +20,8 @@ export default function Profile() {
   const repeatedName = nameParts.length === 2 && nameParts[0].toLowerCase() === nameParts[1].toLowerCase();
   const displayName = repeatedName ? nameParts[0] : nameParts.join(' ') || user?.username || 'User';
   const hasName = nameParts.length > 0;
+  const ownerAccessRevoked = Boolean(user?.hasOwnerProfile && !roles.includes('OWNER') && !roles.includes('ADMIN'));
+  const tenantAccessRevoked = Boolean(user?.hasTenantProfile && !roles.includes('TENANT') && !roles.includes('ADMIN'));
 
   return (
     <div className={styles.container}>
@@ -81,6 +84,9 @@ export default function Profile() {
                 ))}
               </div>
             </div>
+
+            {ownerAccessRevoked && <RoleAccessNotice role="OWNER" compact />}
+            {tenantAccessRevoked && <RoleAccessNotice role="TENANT" compact />}
           </div>
 
           <div className={styles.actionsContainer}>
@@ -92,7 +98,7 @@ export default function Profile() {
                 </Link>
               )}
 
-              {!roles.includes('OWNER') && !roles.includes('ADMIN') && !user?.isSystem && (
+              {!roles.includes('OWNER') && !user?.hasOwnerProfile && !roles.includes('ADMIN') && !user?.isSystem && (
                 <Link to="/owner/new" className={`${styles.actionBtn} ${styles.btnOutlinePrimary}`}>
                   <Briefcase size={18} /> Register as Owner
                 </Link>

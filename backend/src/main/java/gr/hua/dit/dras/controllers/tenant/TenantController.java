@@ -132,7 +132,7 @@ public class TenantController {
     }
 
     /* Tenant gets their active applications and rental status */
-    @Secured("USER")
+    @Secured("TENANT")
     @GetMapping("/applications")
     public ResponseEntity<?> getTenantApplications() {
         return ResponseEntity.ok(tenantService.getTenantApplicationsInfo());

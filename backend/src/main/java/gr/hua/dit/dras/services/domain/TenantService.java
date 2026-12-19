@@ -296,6 +296,9 @@ public class TenantService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getTenantApplicationsInfo() {
+        if (!userService.currentUserHasRole("TENANT")) {
+            throw new AccessDeniedException("Tenant access has been revoked.");
+        }
         Integer currentUserId = userService.getCurrentUserId();
         Optional<Tenant> tenantOpt = tenantRepository.findByUserId(currentUserId);
         Map<String, Object> response = new HashMap<>();

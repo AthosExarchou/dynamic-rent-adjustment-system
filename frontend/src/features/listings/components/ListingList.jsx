@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../auth';
 import { FavouriteButton } from '../../favourites';
 import apiClient from '../../../shared/api/client';
+import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import styles from './ListingList.module.css';
 import PriceDropIndicator from './PriceDropIndicator';
 import { Pagination } from '../../../shared/components/Pagination';
@@ -52,7 +53,7 @@ export default function ListingList() {
 
   useEffect(() => {
     let active = true;
-    if (isAuthenticated && roles.includes('USER')) {
+    if (isAuthenticated && roles.includes('TENANT')) {
       apiClient('/tenant/applications')
         .then(data => {
           if (!active) return;
@@ -200,12 +201,18 @@ export default function ListingList() {
 
   const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
   const isOwner = isAuthenticated && roles.includes('OWNER') && !roles.includes('ADMIN');
-  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked
+  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked.
+  // Users whose TENANT role was revoked keep their tenant profile but lose apply access.
   const canApplyToListing = (listing) => (
     isAuthenticated
     && !roles.includes('ADMIN')
+    && (roles.includes('TENANT') || !user?.hasTenantProfile)
     && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
   );
+  const tenantAccessRevoked = isAuthenticated
+    && !roles.includes('ADMIN')
+    && user?.hasTenantProfile
+    && !roles.includes('TENANT');
 
   return (
     <div className={styles.container}>
@@ -226,6 +233,8 @@ export default function ListingList() {
       </div>
 
       <hr className={styles.divider} />
+
+      {tenantAccessRevoked && <RoleAccessNotice role="TENANT" />}
 
       <ListingFilterForm
         filter={filter}

@@ -188,6 +188,7 @@ public class UserController {
 
         user.getRoles().remove(role);
         userService.updateUser(user);
+        SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
 
         return ResponseEntity.ok().build();
     }
@@ -269,6 +270,7 @@ public class UserController {
             user.getRoles().add(role);
             userService.updateUser(user);
             userService.refreshAuthenticationRoles(user);
+            SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
         }
     }
 
