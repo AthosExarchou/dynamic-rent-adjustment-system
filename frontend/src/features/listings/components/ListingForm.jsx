@@ -66,6 +66,17 @@ export default function ListingForm() {
     if (!isEditMode) return;
     let active = true;
     setInitialLoading(true);
+    // Clear data and errors from any previously loaded listing before the new fetch resolves
+    setUnauthorized(false);
+    setError('');
+    setErrorDetails([]);
+    setUploadError('');
+    setImages([]);
+    setIsRented(false);
+    setCurrentListingStatus(null);
+    setRejectionReason('');
+    setListingVersion(null);
+    setShowConfirmModal(false);
 
     apiClient(`/listings/${listingId}`)
       .then((data) => {
@@ -108,7 +119,7 @@ export default function ListingForm() {
             lastName: '',
             phoneNumber: ''
           });
-          if (Array.isArray(data.images) && data.images.length > 0) {
+          if (Array.isArray(data.images)) {
             setImages(data.images.map((path, idx) => ({
               id: `existing-${idx}-${path}`,
               type: 'existing',
@@ -127,7 +138,7 @@ export default function ListingForm() {
       });
 
     return () => { active = false; };
-  }, [listingId, isEditMode]);
+  }, [listingId, isEditMode, user, roles]);
 
   /** Clamps a numeric formData field to [min, max] when the input loses focus. */
   const clampField = (field, min, max) => () => {
