@@ -207,7 +207,8 @@ export default function MyApplications() {
         setRentingListing(null);
         setError('Failed to load your applications.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted)
+          setLoading(false);
       }
     };
 

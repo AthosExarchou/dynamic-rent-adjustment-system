@@ -88,6 +88,11 @@ export default function ListingDetail() {
 
   useEffect(() => {
     const controller = new AbortController();
+    // Reset the previous listing so the new id never renders old data or errors
+    setLoading(true);
+    setListing(null);
+    setError(null);
+    setAvgPricePerM2(null);
     async function fetchDetail() {
       try {
         const data = await apiClient(`/listings/${id}`, { signal: controller.signal });
@@ -120,7 +125,8 @@ export default function ListingDetail() {
             : "Failed to load listing details."
         );
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted)
+          setLoading(false);
       }
     }
     fetchDetail();
@@ -205,7 +211,9 @@ export default function ListingDetail() {
     </div>
   );
 
-  const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
+  const isOwnListing = listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id;
+  // Owners can rent other owners' properties, only admins and the listing's own owner are blocked
+  const canApply = isAuthenticated && !roles.includes('ADMIN') && !isOwnListing;
   const canEdit = (user?.id != null && listing?.owner?.userId === user.id) || roles.includes('ADMIN');
   const currentImageSrc = hasImages
     ? (getImageUrl(rawImages[activeImageIndex]) || DEFAULT_LISTING_IMAGE)
@@ -472,7 +480,7 @@ export default function ListingDetail() {
                 <PowerOff size={18} /> Listing Currently Disabled
               </div>
             ) : (listing.status === 'RENTED' || listing.rented) ? (
-              isUserOnly && (
+              canApply && (
                 rentingListingId === Number(listing.id) ? (
                   <div className={styles.appliedBadge} style={{ backgroundColor: '#198754', borderColor: '#198754' }}>
                     <CheckCircle2 size={18} /> Currently Renting
@@ -483,7 +491,7 @@ export default function ListingDetail() {
                   </div>
                 )
               )
-            ) : isUserOnly && (
+            ) : canApply && (
               rentingListingId === Number(listing.id) ? (
                 <div className={styles.appliedBadge} style={{ backgroundColor: '#198754', borderColor: '#198754' }}>
                   <CheckCircle2 size={18} /> Currently Renting

@@ -89,7 +89,8 @@ export default function PendingApprovals() {
       setListings([]);
       setError("Failed to load pending approvals.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted)
+        setLoading(false);
     }
   }, []);
 

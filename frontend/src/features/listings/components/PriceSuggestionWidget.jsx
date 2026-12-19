@@ -26,12 +26,15 @@ export default function PriceSuggestionWidget({ formData, onApplyPrice }) {
     if (!hasValidSize) {
       setSuggestion(null);
       setError(null);
+      setLoading(false);
       return;
     }
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
+
+    const controller = new AbortController();
 
     debounceTimerRef.current = setTimeout(async () => {
       setLoading(true);
@@ -47,16 +50,21 @@ export default function PriceSuggestionWidget({ formData, onApplyPrice }) {
         if (formData.bedrooms !== '') query.append('bedrooms', formData.bedrooms);
         if (formData.bathrooms !== '') query.append('bathrooms', formData.bathrooms);
 
-        const data = await apiClient(`/listings/price-suggestion?${query.toString()}`);
+        const data = await apiClient(`/listings/price-suggestion?${query.toString()}`, {
+          signal: controller.signal
+        });
+        if (controller.signal.aborted) return;
         setSuggestion(data);
-      } catch {
+      } catch (err) {
+        if (err.name === 'AbortError' || controller.signal.aborted) return;
         setError('Unable to calculate price suggestion at this time.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }, 350);
 
     return () => {
+      controller.abort();
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }

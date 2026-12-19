@@ -96,7 +96,8 @@ export default function MyListings() {
       setListings([]);
       setError("Failed to load listings.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted)
+        setLoading(false);
     }
   }, []);
 

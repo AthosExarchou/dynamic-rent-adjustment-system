@@ -124,7 +124,8 @@ export default function UserManagement() {
       ]);
       setError("Failed to load users.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted)
+        setLoading(false);
     }
   };
 
@@ -163,6 +164,13 @@ export default function UserManagement() {
         return a.username.localeCompare(b.username);
       });
   }, [users, appliedFilter]);
+
+  // Keep the current page in range when users are removed or filtered out
+  useEffect(() => {
+    const maxPage = Math.max(1, Math.ceil(displayedUsers.length / pageSize));
+    if (currentPage > maxPage)
+      setCurrentPage(maxPage);
+  }, [displayedUsers.length, pageSize, currentPage]);
 
   // Paginated slice shown in the table
   const paginatedUsers = useMemo(
