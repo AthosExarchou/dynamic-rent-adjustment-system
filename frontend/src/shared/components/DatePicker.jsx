@@ -130,13 +130,13 @@ export default function DatePicker({
     const selectedStr = toDateString(viewYear, viewMonth, day);
     if (min && selectedStr < min) return;
     if (max && selectedStr > max) return;
-    onChange(selectedStr);
+    onChange?.(selectedStr);
     setIsOpen(false);
   };
 
   const handleClear = (e) => {
     e.stopPropagation();
-    onChange('');
+    onChange?.('');
   };
 
   const handleToday = () => {
@@ -146,7 +146,7 @@ export default function DatePicker({
     if (max && currentTodayStr > max) return;
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
-    onChange(currentTodayStr);
+    onChange?.(currentTodayStr);
     setIsOpen(false);
   };
 
