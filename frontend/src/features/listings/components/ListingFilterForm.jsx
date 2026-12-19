@@ -257,6 +257,10 @@ export default function ListingFilterForm({
           </label>
           <DatePicker
             id={`${idPrefix}-${toKey}`}
+            value={toValue}
+            onChange={(value) => onChange(toKey, value)}
+            placeholder={toPlaceholder}
+            min={fromValue || undefined}
             max={todayStr}
             align="left"
           />
