@@ -14,6 +14,8 @@ export default function EditUserModal({ user, onClose, onRefresh }) {
   useEffect(() => {
     if (user) {
       setFormData({ username: user.username, email: user.email });
+      setError('');
+      setErrorDetails([]);
     }
   }, [user]);
 
