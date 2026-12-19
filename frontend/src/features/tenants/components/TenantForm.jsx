@@ -21,8 +21,6 @@ export default function TenantForm() {
   const returnLabel = getBackLabel(returnTo);
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
   const [notes, setNotes] = useState('');
-  const [error, setError] = useState('');
-  const [errorDetails, setErrorDetails] = useState([]);
   const [loading, setLoading] = useState(false);
   const [alreadyApplied, setAlreadyApplied] = useState(false);
   const [rentingListingId, setRentingListingId] = useState(null);
@@ -73,7 +71,6 @@ export default function TenantForm() {
           }
           if (data?.appliedListingIds?.includes(Number(listingId))) {
             setAlreadyApplied(true);
-            setError('You have already applied for this listing.');
           }
         })
         .catch(() => {});
@@ -86,7 +83,6 @@ export default function TenantForm() {
     if (listingExternal !== false || alreadyApplied || rentingListingId != null)
       return;
     setLoading(true);
-    setError('');
 
     const requestOptions = {
       method: 'POST',
@@ -104,9 +100,6 @@ export default function TenantForm() {
     }
     requestOptions.body = payload;
 
-    setError('');
-    setErrorDetails([]);
-
     try {
       await apiClient(`/tenant/rent/${listingId}`, requestOptions);
       if (!isTenant) await refreshUser();
@@ -114,10 +107,7 @@ export default function TenantForm() {
       navigate(returnTo);
     } catch (err) {
       const msg = err.message || 'Failed to submit application. Profile may already exist or there was a server error.';
-      setError(msg);
-      if (Array.isArray(err.details) && err.details.length > 0) {
-        setErrorDetails(err.details);
-      }
+      toast.error(msg);
       if (msg.toLowerCase().includes('already applied')) {
         setAlreadyApplied(true);
       }
@@ -204,21 +194,6 @@ export default function TenantForm() {
                   </Link>
                 </div>
               </div>
-            </div>
-          ) : error ? (
-            <div className={`${styles.alert} ${styles.alertDanger}`}>
-              {errorDetails && errorDetails.length > 1 ? (
-                <div>
-                  <div>Please resolve the following errors:</div>
-                  <ul style={{ marginTop: '0.5rem', marginBottom: 0, paddingLeft: '1.25rem' }}>
-                    {errorDetails.map((detail, idx) => (
-                      <li key={idx}>{detail}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div>{error}</div>
-              )}
             </div>
           ) : null}
 

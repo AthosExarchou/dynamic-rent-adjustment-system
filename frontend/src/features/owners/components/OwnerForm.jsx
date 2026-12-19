@@ -13,8 +13,6 @@ export default function OwnerForm() {
   const navigate = useNavigate();
   const toast = useToast();
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
-  const [error, setError] = useState('');
-  const [errorDetails, setErrorDetails] = useState([]);
   const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
@@ -26,8 +24,6 @@ export default function OwnerForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setError('');
-    setErrorDetails([]);
 
     try {
       await apiClient(`/owner/new`, {
@@ -40,10 +36,7 @@ export default function OwnerForm() {
       navigate('/listings/new', { replace: true });
     } catch (err) {
       const errorMsg = err.message || 'Failed to create owner profile. Please check your details or you might already have one.';
-      setError(errorMsg);
-      if (Array.isArray(err.details) && err.details.length > 0) {
-        setErrorDetails(err.details);
-      }
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -64,23 +57,6 @@ export default function OwnerForm() {
         </div>
 
         <div className={styles.body}>
-          {error && (
-            <div className={`${styles.alert} ${styles.alertDanger}`}>
-              {errorDetails && errorDetails.length > 1 ? (
-                <div>
-                  <div>Please resolve the following errors:</div>
-                  <ul style={{ marginTop: '0.5rem', marginBottom: 0, paddingLeft: '1.25rem' }}>
-                    {errorDetails.map((detail, idx) => (
-                      <li key={idx}>{detail}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : (
-                <div>{error}</div>
-              )}
-            </div>
-          )}
-
           <div className={styles.sectionNotice}>
             <p>Register as a property owner on DRAS to create and manage property listings.</p>
           </div>
