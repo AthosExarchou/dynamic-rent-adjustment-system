@@ -93,6 +93,12 @@ export function FavouritesProvider({ children }) {
     return isAuthenticated && user?.id ? getGuestFavouriteIds().length : 0;
   });
 
+  // Keep refs in sync with the latest state so async updates don't overwrite newer changes
+  const favouriteIdsRef = useRef(favouriteIds);
+  const favouritesRef = useRef(favourites);
+  useEffect(() => { favouriteIdsRef.current = favouriteIds; }, [favouriteIds]);
+  useEffect(() => { favouritesRef.current = favourites; }, [favourites]);
+
   // Sync / fetch favourite IDs whenever authentication state changes
   useEffect(() => {
     if (authLoading) return;
@@ -210,13 +216,18 @@ export function FavouritesProvider({ children }) {
   const toggleFavourite = useCallback(async (listing) => {
     if (!listing || !listing.id) return;
     const listingId = Number(listing.id);
-    const currentlyFav = isFavourite(listingId);
+    const currentIds = favouriteIdsRef.current;
+    const currentlyFav = currentIds.some(id => Number(id) === listingId);
+    const removedItem = currentlyFav
+      ? (favouritesRef.current.find(item => Number(item.id) === listingId) || listing)
+      : null;
 
     // Optimistic state update
     const nextIds = currentlyFav
-      ? favouriteIds.filter(id => Number(id) !== listingId)
-      : [...favouriteIds, listingId];
+      ? currentIds.filter(id => Number(id) !== listingId)
+      : [...currentIds, listingId];
 
+    favouriteIdsRef.current = nextIds;
     setFavouriteIds(nextIds);
 
     if (isAuthenticated && user?.id) {
@@ -230,24 +241,41 @@ export function FavouritesProvider({ children }) {
       setFavourites(prev => prev.filter(item => Number(item.id) !== listingId));
     }
 
-    if (isAuthenticated) {
-      try {
-        if (currentlyFav) {
-          await apiClient(`/favourites/${listingId}`, { method: 'DELETE' });
-        } else {
-          await apiClient(`/favourites/${listingId}`, { method: 'POST' });
-        }
-      } catch (err) {
-        console.error('Failed to update favourite on server', err);
-        // Rollback on error
-        setFavouriteIds(favouriteIds);
-        if (user?.id) {
-          setUserFavouriteIds(user.id, favouriteIds);
-        }
-        toast.error(err.message || 'Failed to update favourite.');
+    if (!isAuthenticated)
+      return;
+
+    try {
+      if (currentlyFav) {
+        await apiClient(`/favourites/${listingId}`, { method: 'DELETE' });
+      } else {
+        await apiClient(`/favourites/${listingId}`, { method: 'POST' });
       }
+    } catch (err) {
+      console.error('Failed to update favourite on server', err);
+      // Roll back only this listing so concurrent toggles are preserved
+      const rolledBackIds = currentlyFav
+        ? (favouriteIdsRef.current.some(id => Number(id) === listingId)
+            ? favouriteIdsRef.current
+            : [...favouriteIdsRef.current, listingId])
+        : favouriteIdsRef.current.filter(id => Number(id) !== listingId);
+
+      favouriteIdsRef.current = rolledBackIds;
+      setFavouriteIds(rolledBackIds);
+      if (user?.id) {
+        setUserFavouriteIds(user.id, rolledBackIds);
+      } else {
+        setGuestFavouriteIds(rolledBackIds);
+      }
+
+      if (currentlyFav && removedItem) {
+        setFavourites(prev => (
+          prev.some(item => Number(item.id) === listingId) ? prev : [...prev, removedItem]
+        ));
+      }
+
+      toast.error(err.message || 'Failed to update favourite.');
     }
-  }, [favouriteIds, isFavourite, isAuthenticated, user?.id, toast]);
+  }, [isAuthenticated, user?.id, toast]);
 
   // Remove favourite explicitly
   const removeFavourite = useCallback(async (listingId) => {
@@ -348,7 +376,8 @@ export function FavouritesProvider({ children }) {
       console.error('Failed to fetch full favourites list', err);
       setError(err.message || 'Failed to load favourite listings.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted)
+        setLoading(false);
     }
   }, [isAuthenticated, user?.id]);
 
