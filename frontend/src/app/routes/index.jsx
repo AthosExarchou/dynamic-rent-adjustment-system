@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { createBrowserRouter, useRouteError } from 'react-router-dom';
+import { createBrowserRouter, useRouteError, useParams } from 'react-router-dom';
 import ProtectedRoute from '../../shared/components/ProtectedRoute';
 import MainLayout from '../../shared/layouts/MainLayout';
 import styles from './Loading.module.css';
@@ -50,6 +50,13 @@ const withSuspense = (Component) => (
     <Component />
   </Suspense>
 );
+
+// Remount the listing form when the route changes so create/edit state and
+// previously loaded listing data never leak between listings.
+const ListingFormRoute = () => {
+  const { listingId } = useParams();
+  return <ListingForm key={listingId ?? 'new'} />;
+};
 
 // Global Error Boundary to catch Chunk Loading errors (dynamically imported module failures)
 
@@ -106,8 +113,8 @@ export const router = createBrowserRouter([
       { path: 'profile/password', element: <ProtectedRoute>{withSuspense(ChangePasswordForm)}</ProtectedRoute> },
       { path: 'profile/delete', element: <ProtectedRoute>{withSuspense(DeleteAccountConfirm)}</ProtectedRoute> },
       { path: 'owner/new', element: <ProtectedRoute>{withSuspense(OwnerForm)}</ProtectedRoute> },
-      { path: 'listings/new', element: <ProtectedRoute requiredRole="OWNER">{withSuspense(ListingForm)}</ProtectedRoute> },
-      { path: 'listings/edit/:listingId', element: <ProtectedRoute requiredRole={['OWNER', 'ADMIN']}>{withSuspense(ListingForm)}</ProtectedRoute> },
+      { path: 'listings/new', element: <ProtectedRoute requiredRole="OWNER">{withSuspense(ListingFormRoute)}</ProtectedRoute> },
+      { path: 'listings/edit/:listingId', element: <ProtectedRoute requiredRole={['OWNER', 'ADMIN']}>{withSuspense(ListingFormRoute)}</ProtectedRoute> },
       { path: 'tenant/rent/:listingId', element: <ProtectedRoute>{withSuspense(TenantForm)}</ProtectedRoute> },
       { path: 'my-applications', element: <ProtectedRoute requiredRole={['USER', 'TENANT']}>{withSuspense(MyApplications)}</ProtectedRoute> },
 
