@@ -30,10 +30,10 @@ export default function SystemStatus() {
       setError(null);
       const data = await apiClient('/admin/system/status', signal ? { signal } : {});
       setStatus(data);
+      setLoading(false);
     } catch (err) {
       if (err?.name === 'AbortError') return;
       setError(err?.message || 'Failed to fetch system status.');
-    } finally {
       setLoading(false);
     }
   }, []);
