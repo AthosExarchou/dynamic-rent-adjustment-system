@@ -271,7 +271,7 @@ export default function TenantForm() {
               <div className={styles.notesLabelRow}>
                 <label htmlFor="notes" className={styles.label}>
                   <FileText size={16} /> Rental Notes / Message to Owner
-                  <InfoTooltip text="Optional notes for the property owner (e.g. intended lease start date, occupancy, pet details, or a brief introduction). Maximum 500 characters." />
+                  <InfoTooltip text="Optional notes for the property owner (e.g. intended lease start date, occupancy, pet details, or a brief introduction)." />
                 </label>
                 <span className={styles.optionalBadge}>Optional</span>
               </div>
