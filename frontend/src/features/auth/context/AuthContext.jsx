@@ -21,18 +21,18 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const checkSession = useCallback(async (cancelled = false) => {
+  const checkSession = useCallback(async (signal) => {
     try {
-      const currentUser = await apiClient('/auth/me');
-      if (!cancelled) {
-        setUser(currentUser);
-      }
-    } catch {
-      if (!cancelled) {
-        setUser(null);
-      }
+      const currentUser = await apiClient('/auth/me', signal ? { signal } : {});
+      if (signal?.aborted)
+        return;
+      setUser(currentUser);
+    } catch (err) {
+      if (err.name === 'AbortError' || signal?.aborted)
+        return;
+      setUser(null);
     } finally {
-      if (!cancelled) {
+      if (!signal?.aborted) {
         setIsLoading(false);
       }
     }
@@ -40,13 +40,13 @@ export function AuthProvider({ children }) {
 
   /* Check if user has an active session on mount */
   useEffect(() => {
-    let cancelled = false;
-    checkSession(cancelled);
-    return () => { cancelled = true; };
+    const controller = new AbortController();
+    checkSession(controller.signal);
+    return () => controller.abort();
   }, [checkSession]);
 
   const refreshUser = useCallback(async () => {
-    await checkSession(false);
+    await checkSession();
   }, [checkSession]);
 
   const register = useCallback(async (username, email, password) => {
