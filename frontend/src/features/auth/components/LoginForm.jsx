@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import styles from './AuthForm.module.css';
 
 export default function LoginForm() {
-  const { login } = useAuth();
+  const { login, accountRevokedMessage, clearAccountRevokedMessage } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -13,10 +13,17 @@ export default function LoginForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (accountRevokedMessage) {
+      setError(accountRevokedMessage);
+    }
+  }, [accountRevokedMessage]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    clearAccountRevokedMessage();
     try {
       await login(email, password);
       navigate('/');
