@@ -69,7 +69,7 @@ class ExternalImportPipelineIntegrationTest {
 
     @Test
     @DisplayName("Batch import keeps local image paths and rejects source-site URLs")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_PersistsLinkedToSystemOwner() throws Exception {
         String sourceUrl1 = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_1";
         String sourceUrl2 = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_2";
@@ -192,7 +192,7 @@ class ExternalImportPipelineIntegrationTest {
 
     @Test
     @DisplayName("Rejecting source-site URLs on update keeps existing local image paths")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_KeepsLocalImagesWhenIncomingUrlsAreRejected() throws Exception {
         String sourceUrl = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_remote";
 
@@ -250,7 +250,7 @@ class ExternalImportPipelineIntegrationTest {
 
     @Test
     @DisplayName("Batch import calculates missing pricePerM2 fallback")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_CalculatesMissingPricePerM2() throws Exception {
         String url = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_calc";
 
@@ -281,7 +281,7 @@ class ExternalImportPipelineIntegrationTest {
 
     @Test
     @DisplayName("Re-importing a disabled listing preserves DISABLED status")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_PreservesDisabledStatusOnReimport() throws Exception {
         String url = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_disabled";
 
@@ -321,7 +321,7 @@ class ExternalImportPipelineIntegrationTest {
 
     @Test
     @DisplayName("Batch import skips invalid entries and processes valid ones")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_SkipsInvalidEntriesInBatch() throws Exception {
         String validUrl = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_valid";
 

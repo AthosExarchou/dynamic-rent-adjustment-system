@@ -50,7 +50,7 @@ class ExternalImportImagesDisabledIntegrationTest {
 
     @Test
     @DisplayName("Production import clears scraped image references from new and existing listings")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void importPipeline_DiscardsImagesWhenDisabled() throws Exception {
         String sourceUrl = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_no_images";
         Owner systemOwner = ownerRepository.findBySystemOwnerTrue().orElseThrow();
@@ -98,7 +98,7 @@ class ExternalImportImagesDisabledIntegrationTest {
 
     @Test
     @DisplayName("Read responses hide remote image URLs from existing rows")
-    @WithMockUser(authorities = "ADMIN")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
     void readResponse_FiltersRemoteImageUrls() throws Exception {
         Owner systemOwner = ownerRepository.findBySystemOwnerTrue().orElseThrow();
 

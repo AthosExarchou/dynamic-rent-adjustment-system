@@ -4,21 +4,30 @@ package gr.hua.dit.dras.controllers.user;
 import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.NotificationDTO;
+import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.services.domain.NotificationService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -45,6 +54,26 @@ class NotificationControllerTest {
 
     @MockitoBean
     private LoginSuccessHandler loginSuccessHandler;
+
+    @BeforeEach
+    void stubAccountAccessFilter() {
+        lenient().when(userRepository.findByEmailWithRoles(anyString())).thenAnswer(invocation -> {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null || !authentication.isAuthenticated()) {
+                return Optional.empty();
+            }
+            User account = new User();
+            account.setEmail(authentication.getName());
+            account.setRoles(authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .map(authority -> authority.startsWith("ROLE_")
+                            ? authority.substring("ROLE_".length())
+                            : authority)
+                    .map(Role::new)
+                    .collect(Collectors.toCollection(HashSet::new)));
+            return Optional.of(account);
+        });
+    }
 
     @Test
     @DisplayName("Unauthenticated request to /notifications is redirected to login")

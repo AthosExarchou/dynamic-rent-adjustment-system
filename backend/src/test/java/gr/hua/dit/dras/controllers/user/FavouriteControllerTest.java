@@ -4,6 +4,7 @@ package gr.hua.dit.dras.controllers.user;
 import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.entities.Listing;
+import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.UserRepository;
@@ -17,13 +18,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -63,6 +69,26 @@ class FavouriteControllerTest {
         testListing.setAddress("Athens Center");
         testListing.setSizeM2(75);
         testListing.setStatus(ListingStatus.APPROVED);
+    }
+
+    @BeforeEach
+    void stubAccountAccessFilter() {
+        lenient().when(userRepository.findByEmailWithRoles(anyString())).thenAnswer(invocation -> {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null || !authentication.isAuthenticated()) {
+                return Optional.empty();
+            }
+            User account = new User();
+            account.setEmail(authentication.getName());
+            account.setRoles(authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .map(authority -> authority.startsWith("ROLE_")
+                            ? authority.substring("ROLE_".length())
+                            : authority)
+                    .map(Role::new)
+                    .collect(Collectors.toCollection(HashSet::new)));
+            return Optional.of(account);
+        });
     }
 
     @Test

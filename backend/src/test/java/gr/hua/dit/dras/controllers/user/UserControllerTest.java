@@ -170,6 +170,39 @@ public class UserControllerTest {
     }
 
     @Test
+    void deleteRolefromUser_RemovingUserRole_KeepsOwnerAndTenantRolesAndProfiles() {
+        Role userRole = new Role("USER");
+        ReflectionTestUtils.setField(userRole, "id", 1);
+        Role ownerRole = new Role("OWNER");
+        ReflectionTestUtils.setField(ownerRole, "id", 4);
+        Role tenantRole = new Role("TENANT");
+        ReflectionTestUtils.setField(tenantRole, "id", 3);
+        user.setRoles(new java.util.HashSet<>(Set.of(userRole, ownerRole, tenantRole)));
+
+        gr.hua.dit.dras.entities.Owner owner = new gr.hua.dit.dras.entities.Owner(
+                "John", "Owner", "+30123456789", false);
+        gr.hua.dit.dras.entities.Tenant tenant = new gr.hua.dit.dras.entities.Tenant(
+                "Jane", "Tenant", "+30987654321");
+        user.setOwner(owner);
+        user.setTenant(tenant);
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(roleRepository.findById(1)).thenReturn(Optional.of(userRole));
+
+        ResponseEntity<?> response = userController.deleteRolefromUser(1, 1);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(userService).assertNotAdmin(user);
+        verify(userService).updateUser(user);
+        verify(sessionRegistry).getAllPrincipals();
+        assertFalse(user.getRoles().contains(userRole));
+        assertTrue(user.getRoles().contains(ownerRole));
+        assertTrue(user.getRoles().contains(tenantRole));
+        assertEquals(owner, user.getOwner());
+        assertEquals(tenant, user.getTenant());
+    }
+
+    @Test
     void addRoletoUser_UserRole_Success() {
         Role role = new Role();
         ReflectionTestUtils.setField(role, "id", 2);
