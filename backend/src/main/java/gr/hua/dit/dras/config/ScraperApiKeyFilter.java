@@ -40,6 +40,12 @@ public class ScraperApiKeyFilter extends OncePerRequestFilter {
         this.expectedApiKey = expectedApiKey == null ? "" : expectedApiKey;
     }
 
+    public static boolean isServicePrincipal(Authentication authentication) {
+        return authentication != null
+                && authentication.isAuthenticated()
+                && PRINCIPAL.equals(authentication.getName());
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
