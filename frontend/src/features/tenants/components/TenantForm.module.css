@@ -113,18 +113,18 @@
 
 .backLinkBtn {
   display: inline-block;
-  padding: 0.4rem 0.9rem;
-  background-color: var(--color-primary-600);
+  padding: 0.5rem 1rem;
+  background-color: var(--color-secondary);
   color: #fff;
   border-radius: 4px;
   text-decoration: none;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   transition: background-color 0.2s ease;
 }
 
 .backLinkBtn:hover {
-  background-color: var(--color-primary-700);
+  background-color: var(--color-secondary-hover);
   color: #fff;
 }
 
