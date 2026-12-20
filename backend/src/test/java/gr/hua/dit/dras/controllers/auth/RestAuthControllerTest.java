@@ -7,9 +7,11 @@ import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.PasswordResetToken;
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.model.AccountAccess;
 import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,10 +19,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -28,13 +33,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,6 +58,9 @@ class RestAuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private RestAuthController restAuthController;
 
     @MockitoBean
     private AuthenticationManager authenticationManager;
@@ -70,6 +83,26 @@ class RestAuthControllerTest {
     @MockitoBean
     private SessionRegistry sessionRegistry;
 
+    @BeforeEach
+    void stubAccountAccessFilter() {
+        lenient().when(userRepository.findByEmailWithRoles(anyString())).thenAnswer(invocation -> {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null || !authentication.isAuthenticated()) {
+                return Optional.empty();
+            }
+            User account = new User();
+            account.setEmail(authentication.getName());
+            account.setRoles(authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .map(authority -> authority.startsWith("ROLE_")
+                            ? authority.substring("ROLE_".length())
+                            : authority)
+                    .map(Role::new)
+                    .collect(Collectors.toCollection(HashSet::new)));
+            return Optional.of(account);
+        });
+    }
+
     @Test
     @DisplayName("Login with valid credentials returns 200 OK and UserDTO")
     void login_ValidCredentials_ReturnsUserDto() throws Exception {
@@ -77,6 +110,7 @@ class RestAuthControllerTest {
         ReflectionTestUtils.setField(user, "id", 10);
         user.setUsername("john_doe");
         user.setEmail("john@example.com");
+        user.setRoles(Set.of(new Role("USER")));
 
         Authentication auth = new UsernamePasswordAuthenticationToken(
                 "john@example.com", "password123", Collections.emptyList());
@@ -122,6 +156,38 @@ class RestAuthControllerTest {
     }
 
     @Test
+    @DisplayName("Login with disabled account returns 403 Forbidden with revoked-account message")
+    void login_DisabledAccount_ReturnsForbiddenWithRevokedMessage() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 11);
+        user.setUsername("disabled_owner");
+        user.setEmail("disabled@example.com");
+        user.setRoles(Set.of(new Role("OWNER"), new Role("TENANT")));
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "disabled@example.com", "password123", Collections.emptyList());
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class))).thenReturn(auth);
+        when(userRepository.findByEmail("disabled@example.com")).thenReturn(Optional.of(user));
+
+        String loginJson = """
+                {
+                    "email": "disabled@example.com",
+                    "password": "password123"
+                }
+                """;
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(AccountAccess.REVOKED_MESSAGE))
+                .andExpect(jsonPath("$.code").value(AccountAccess.CODE));
+
+        verify(userRepository, never()).updateLastLogin(any(), any());
+        verify(sessionRegistry).getAllPrincipals();
+    }
+
+    @Test
     @DisplayName("/auth/me without authentication returns 401 Unauthorized")
     void getCurrentUser_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/auth/me"))
@@ -136,6 +202,7 @@ class RestAuthControllerTest {
         ReflectionTestUtils.setField(user, "id", 20);
         user.setUsername("jane_doe");
         user.setEmail("jane@example.com");
+        user.setRoles(Set.of(new Role("USER")));
 
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
 
@@ -144,6 +211,84 @@ class RestAuthControllerTest {
                 .andExpect(jsonPath("$.id").value(20))
                 .andExpect(jsonPath("$.username").value("jane_doe"))
                 .andExpect(jsonPath("$.email").value("jane@example.com"));
+    }
+
+    @Test
+    @DisplayName("/auth/me controller rejects a disabled account with the revoked-account message")
+    void getCurrentUser_DisabledAccount_ReturnsForbiddenWithRevokedMessage() {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 21);
+        user.setUsername("disabled_owner");
+        user.setEmail("disabled@example.com");
+        user.setRoles(Set.of(new Role("OWNER"), new Role("TENANT")));
+        when(userRepository.findByEmail("disabled@example.com")).thenReturn(Optional.of(user));
+
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                "disabled@example.com", null, Collections.emptyList());
+
+        ResponseEntity<?> response = restAuthController.getCurrentUser(authentication);
+
+        assertEquals(403, response.getStatusCode().value());
+        java.util.Map<?, ?> body = (java.util.Map<?, ?>) response.getBody();
+        assertEquals(AccountAccess.REVOKED_MESSAGE, body.get("error"));
+        assertEquals(AccountAccess.CODE, body.get("code"));
+        verify(sessionRegistry).getAllPrincipals();
+    }
+
+    @Test
+    @DisplayName("Deleted user session is rejected with 401 SESSION_EXPIRED")
+    @WithMockUser(username = "deleted@example.com")
+    void accountAccessFilter_DeletedUser_ReturnsSessionExpired() throws Exception {
+        when(userRepository.findByEmailWithRoles("deleted@example.com")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Your session has expired. Please sign in again."))
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+
+        verify(sessionRegistry).getAllPrincipals();
+    }
+
+    @Test
+    @DisplayName("Stale session roles are rejected with 401 SESSION_EXPIRED")
+    @WithMockUser(username = "stale@example.com", authorities = "OWNER")
+    void accountAccessFilter_StaleRoles_ReturnsSessionExpired() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 23);
+        user.setUsername("stale_owner");
+        user.setEmail("stale@example.com");
+        user.setRoles(Set.of(new Role("USER")));
+
+        when(userRepository.findByEmailWithRoles("stale@example.com")).thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Your session has expired. Please sign in again."))
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+
+        verify(userRepository, never()).findByEmail("stale@example.com");
+        verify(sessionRegistry).getAllPrincipals();
+    }
+
+    @Test
+    @DisplayName("Account access filter blocks an existing session once the USER role is gone")
+    @WithMockUser(username = "revoked@example.com", authorities = "OWNER")
+    void accountAccessFilter_DisabledSession_ReturnsForbiddenWithRevokedMessage() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 22);
+        user.setUsername("revoked_owner");
+        user.setEmail("revoked@example.com");
+        user.setRoles(Set.of(new Role("OWNER"), new Role("TENANT")));
+
+        when(userRepository.findByEmailWithRoles("revoked@example.com")).thenReturn(Optional.of(user));
+
+        mockMvc.perform(get("/auth/me"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value(AccountAccess.REVOKED_MESSAGE))
+                .andExpect(jsonPath("$.code").value(AccountAccess.CODE));
+
+        verify(userRepository, never()).findByEmail("revoked@example.com");
+        verify(sessionRegistry).getAllPrincipals();
     }
 
     @Test

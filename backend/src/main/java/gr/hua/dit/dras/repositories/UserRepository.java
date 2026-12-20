@@ -3,6 +3,7 @@ package gr.hua.dit.dras.repositories;
 /* imports */
 import gr.hua.dit.dras.entities.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,6 +17,10 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     Optional<User> findByUsername(String username);
     Optional<User> findByEmail(String name);
+
+    @EntityGraph(attributePaths = "roles")
+    @Query("select u from User u where u.email = :email")
+    Optional<User> findByEmailWithRoles(@Param("email") String email);
 
     /* Updates only the login timestamp. A bulk update does not touch the
        @Version column, so a login cannot conflict with a concurrent edit. */

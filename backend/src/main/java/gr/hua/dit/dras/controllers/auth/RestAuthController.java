@@ -4,6 +4,7 @@ package gr.hua.dit.dras.controllers.auth;
 import gr.hua.dit.dras.dto.UserDTO;
 import gr.hua.dit.dras.entities.PasswordResetToken;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.model.AccountAccess;
 import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
@@ -152,6 +153,7 @@ public class RestAuthController {
         SessionInvalidator.expireAll(sessionRegistry, email);
     }
 
+    @Transactional
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> credentials, HttpServletRequest request) {
         String email = credentials.get("email");
@@ -171,6 +173,16 @@ public class RestAuthController {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));
 
+            User user = userRepository.findByEmail(email).orElse(null);
+            if (user != null && !AccountAccess.hasAccess(user)) {
+                SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of(
+                                "error", AccountAccess.REVOKED_MESSAGE,
+                                "code", AccountAccess.CODE
+                        ));
+            }
+
             // Prevent session fixation: invalidate old session, create new one
             HttpSession oldSession = request.getSession(false);
             if (oldSession != null) {
@@ -184,7 +196,6 @@ public class RestAuthController {
             sessionRegistry.registerNewSession(session.getId(), authentication.getPrincipal());
 
             // Update lastLogin
-            User user = userRepository.findByEmail(email).orElse(null);
             if (user != null) {
                 LocalDateTime lastLogin = LocalDateTime.now();
                 userRepository.updateLastLogin(user.getId(), lastLogin);
@@ -212,6 +223,14 @@ public class RestAuthController {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email).orElse(null);
         if (user != null) {
+            if (!AccountAccess.hasAccess(user)) {
+                SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of(
+                                "error", AccountAccess.REVOKED_MESSAGE,
+                                "code", AccountAccess.CODE
+                        ));
+            }
             return ResponseEntity.ok(new UserDTO(user));
         }
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

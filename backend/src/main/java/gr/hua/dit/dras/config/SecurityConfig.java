@@ -1,6 +1,8 @@
 package gr.hua.dit.dras.config;
 
 /* imports */
+import gr.hua.dit.dras.repositories.UserRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -78,7 +80,15 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            LoginSuccessHandler successHandler,
                                            @Value("${app.scraper.api-key:}") String scraperApiKey,
-                                           @Value("${app.cookie.secure:false}") boolean secureCookies) throws Exception {
+                                           @Value("${app.cookie.secure:false}") boolean secureCookies,
+                                           ObjectProvider<UserRepository> userRepositoryProvider,
+                                           SessionRegistry sessionRegistry) throws Exception {
+        UserRepository userRepository = userRepositoryProvider.getIfAvailable();
+        if (userRepository != null) {
+            http.addFilterBefore(new AccountAccessFilter(userRepository, sessionRegistry),
+                    UsernamePasswordAuthenticationFilter.class);
+        }
+
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
@@ -160,7 +170,13 @@ public class SecurityConfig {
 
                 .sessionManagement((session) -> session
                         .maximumSessions(-1)
-                        .sessionRegistry(sessionRegistry())
+                        .sessionRegistry(sessionRegistry)
+                        .expiredSessionStrategy(event -> AuthErrorResponse.write(
+                                event.getResponse(),
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                AuthErrorResponse.SESSION_EXPIRED_MESSAGE,
+                                AuthErrorResponse.SESSION_EXPIRED_CODE
+                        ))
                 );
 
         return http.build();

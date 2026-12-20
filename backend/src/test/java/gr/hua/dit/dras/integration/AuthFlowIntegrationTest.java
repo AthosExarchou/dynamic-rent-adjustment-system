@@ -13,6 +13,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,6 +45,9 @@ class AuthFlowIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private SessionRegistry sessionRegistry;
 
     @MockitoBean
     private EmailService emailService;
@@ -145,6 +151,48 @@ class AuthFlowIntegrationTest {
         mockMvc.perform(get("/users").session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    @DisplayName("Expired session returns 401 JSON SESSION_EXPIRED instead of 200 plain text")
+    void expiredSession_ReturnsJsonUnauthorized() throws Exception {
+        String suffix = String.valueOf(System.nanoTime() % 100000000L);
+        String email = "expired_" + suffix + "@example.com";
+        String username = "expired_" + suffix;
+        String password = "StrongPassword123!@#";
+
+        mockMvc.perform(post("/saveUser")
+                        .with(csrf())
+                        .param("username", username)
+                        .param("email", email)
+                        .param("password", password))
+                .andExpect(status().isOk());
+
+        String loginPayload = String.format("""
+                {
+                    "email": "%s",
+                    "password": "%s"
+                }
+                """, email, password);
+
+        MvcResult loginResult = mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginPayload))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        MockHttpSession session = (MockHttpSession) loginResult.getRequest().getSession(false);
+        assertThat(session).isNotNull();
+
+        SessionInformation sessionInfo = sessionRegistry.getSessionInformation(session.getId());
+        assertThat(sessionInfo).isNotNull();
+        sessionInfo.expireNow();
+
+        mockMvc.perform(get("/auth/me").session(session))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value("Your session has expired. Please sign in again."))
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
     }
 
     @Test
