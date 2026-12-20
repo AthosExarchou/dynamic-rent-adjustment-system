@@ -11,7 +11,7 @@ import Sidebar from './Sidebar';
 import styles from './MainLayout.module.css';
 
 export default function MainLayout() {
-  const { isAuthenticated, logout, roles, user } = useAuth();
+  const { isAuthenticated, logout, roles, user, accountRevokedMessage } = useAuth();
   const toast = useToast();
   const {
     favouriteCount,
@@ -68,6 +68,20 @@ export default function MainLayout() {
 
   const location = useLocation();
   const pathnames = location.pathname.split('/').filter(x => x);
+  const revokedRedirectRef = useRef(false);
+
+  useEffect(() => {
+    if (!accountRevokedMessage) {
+      revokedRedirectRef.current = false;
+      return;
+    }
+    if (!revokedRedirectRef.current) {
+      revokedRedirectRef.current = true;
+      if (location.pathname !== '/login') {
+        navigate('/login', { replace: true });
+      }
+    }
+  }, [accountRevokedMessage, location.pathname, navigate]);
 
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 

@@ -8,7 +8,7 @@ import apiClient from '../../../shared/api/client';
  * - `user`       - The current authenticated user object, or null.
  * - `roles`      - Array of role name strings (e.g. ['USER', 'OWNER']).
  * - `isLoading`  - True while initial auth check is in progress.
- * - `isAuthenticated` - Shorthand for user !== null.
+ * - `isAuthenticated` - True when `user` is loaded and has account access.
  * - `login(email, password)` - Authenticates and sets user state.
  * - `logout()`   - Ends session and clears user state.
  * - `hasRole(roleName)` - Check if user has a specific role.
@@ -17,19 +17,62 @@ import apiClient from '../../../shared/api/client';
 
 const AuthContext = createContext(null);
 
+const ACCOUNT_REVOKED_MESSAGE =
+  'Your account access was revoked by an administrator. Contact an administrator to restore it.';
+
+function userHasAccountAccess(user) {
+  const roles = user?.roles?.map((r) => (typeof r === 'string' ? r : r.name)) || [];
+  return roles.includes('USER') || roles.includes('ADMIN');
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [accountRevokedMessage, setAccountRevokedMessage] = useState(null);
+
+  const clearAccountRevokedMessage = useCallback(() => {
+    setAccountRevokedMessage(null);
+  }, []);
+
+  useEffect(() => {
+    const handleAccountDisabled = (event) => {
+      setUser(null);
+      setAccountRevokedMessage(event.detail?.message || ACCOUNT_REVOKED_MESSAGE);
+    };
+    const handleSessionExpired = () => {
+      setUser(null);
+      setAccountRevokedMessage(null);
+    };
+    window.addEventListener('dras:account-disabled', handleAccountDisabled);
+    window.addEventListener('dras:session-expired', handleSessionExpired);
+    return () => {
+      window.removeEventListener('dras:account-disabled', handleAccountDisabled);
+      window.removeEventListener('dras:session-expired', handleSessionExpired);
+    };
+  }, []);
 
   const checkSession = useCallback(async (signal) => {
     try {
       const currentUser = await apiClient('/auth/me', signal ? { signal } : {});
       if (signal?.aborted)
         return;
+      if (!currentUser || typeof currentUser !== 'object' || Array.isArray(currentUser)) {
+        setUser(null);
+        return;
+      }
+      if (!userHasAccountAccess(currentUser)) {
+        setUser(null);
+        setAccountRevokedMessage(ACCOUNT_REVOKED_MESSAGE);
+        return;
+      }
       setUser(currentUser);
+      setAccountRevokedMessage(null);
     } catch (err) {
       if (err.name === 'AbortError' || signal?.aborted)
         return;
+      if (err?.code === 'ACCOUNT_DISABLED') {
+        setAccountRevokedMessage(err.message || ACCOUNT_REVOKED_MESSAGE);
+      }
       setUser(null);
     } finally {
       if (!signal?.aborted) {
@@ -64,12 +107,27 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password) => {
     // Expected: POST /auth/login { email, password } -> User JSON + session cookie
-    const loggedInUser = await apiClient('/auth/login', {
-      method: 'POST',
-      body: { email, password },
-    });
-    setUser(loggedInUser);
-    return loggedInUser;
+    try {
+      const loggedInUser = await apiClient('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+      if (!userHasAccountAccess(loggedInUser)) {
+        const error = new Error(ACCOUNT_REVOKED_MESSAGE);
+        error.code = 'ACCOUNT_DISABLED';
+        setUser(null);
+        setAccountRevokedMessage(ACCOUNT_REVOKED_MESSAGE);
+        throw error;
+      }
+      setAccountRevokedMessage(null);
+      setUser(loggedInUser);
+      return loggedInUser;
+    } catch (err) {
+      if (err?.code === 'ACCOUNT_DISABLED') {
+        setAccountRevokedMessage(err.message || ACCOUNT_REVOKED_MESSAGE);
+      }
+      throw err;
+    }
   }, []);
 
   const logout = useCallback(async () => {
@@ -88,12 +146,18 @@ export function AuthProvider({ children }) {
       /* Ignore localStorage errors */
     }
     setUser(null);
+    setAccountRevokedMessage(null);
   }, [user]);
 
   // Memoize `roles` so it has a stable reference between renders
   const roles = useMemo(
     () => user?.roles?.map((r) => (typeof r === 'string' ? r : r.name)) || [],
     [user]
+  );
+
+  const hasAccountAccess = useMemo(
+    () => roles.includes('USER') || roles.includes('ADMIN'),
+    [roles]
   );
 
   const hasRole = useCallback(
@@ -104,8 +168,11 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     roles,
+    hasAccountAccess,
+    accountRevokedMessage,
+    clearAccountRevokedMessage,
     isLoading,
-    isAuthenticated: user !== null,
+    isAuthenticated: user !== null && hasAccountAccess,
     register,
     login,
     logout,

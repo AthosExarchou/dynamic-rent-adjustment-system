@@ -123,11 +123,22 @@ async function apiClient(endpoint, options = {}) {
 
       const error = new Error(errorMessage);
       error.status = response.status;
+      if (errorBody?.code) {
+        error.code = errorBody.code;
+      }
       if (errorDetails) {
         error.details = errorDetails;
       }
       if (errorBody) {
         error.body = errorBody;
+      }
+      if (error.code === 'ACCOUNT_DISABLED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dras:account-disabled', {
+          detail: { message: errorMessage },
+        }));
+      }
+      if (error.code === 'SESSION_EXPIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dras:session-expired'));
       }
       throw error;
     }

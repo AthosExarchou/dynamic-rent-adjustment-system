@@ -16,9 +16,9 @@ export default function Sidebar({ isOpen, onClose }) {
   const location = useLocation();
   const [mobileSearch, setMobileSearch] = useState('');
 
-  const isAdmin = roles.includes('ADMIN');
-  const isOwner = roles.includes('OWNER');
-  const isTenant = roles.includes('TENANT');
+  const isAdmin = isAuthenticated && roles.includes('ADMIN');
+  const isOwner = isAuthenticated && roles.includes('OWNER');
+  const isTenant = isAuthenticated && roles.includes('TENANT');
 
   useEffect(() => {
     if (location.pathname === '/listings') {
