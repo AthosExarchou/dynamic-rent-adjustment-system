@@ -26,6 +26,8 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 public class UserController {
@@ -36,6 +38,7 @@ public class UserController {
     private final EmailService emailService;
     private final UserApplicationService userApplicationService;
     private final SessionRegistry sessionRegistry;
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
     public UserController(
             UserRepository userRepository,
@@ -253,6 +256,11 @@ public class UserController {
 
             case "USER":
                 assignRole(user, "USER");
+                try {
+                    emailService.sendAccountRestoredEmail(user.getEmail(), user);
+                } catch (Exception e) {
+                    log.warn("Failed to send account restored email to user [{}]: {}", user.getUsername(), e.getMessage());
+                }
                 return ResponseEntity.ok().build();
 
             default:

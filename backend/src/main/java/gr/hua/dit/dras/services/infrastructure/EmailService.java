@@ -85,6 +85,7 @@ public class EmailService {
                 else if (emailType.equals("ownerCreated")) notifMessage = "Your new listing was successfully created and is now pending admin approval.";
                 else if (emailType.equals("adminApproved")) notifMessage = "Great news! Your listing has been approved by the administrator and is now live.";
                 else if (emailType.equals("adminRejected")) notifMessage = "Unfortunately, your listing has been rejected by the administrator.";
+                else if (emailType.equals("accountRestored")) notifMessage = "Great news! Your account access has been restored by the administrator.";
                 else if (emailType.equals("ownerRejectedApplication")) notifMessage = "Your application has been rejected by the listing owner.";
                 else if (emailType.equals("listingDeleted")) notifMessage = "Your listing has been successfully deleted.";
                 else if (emailType.equals("listingRentedToSomeoneElse")) notifMessage = "A listing you applied for has been rented to someone else.";
@@ -244,6 +245,20 @@ public class EmailService {
                 "email/user-account-deleted.html",
                 context,
                 emailType
+        );
+    }
+
+    public void sendAccountRestoredEmail(String recipientEmail, User user) {
+
+        Context context = new Context();
+        context.setVariable("username", user.getUsername());
+
+        sendHtmlEmail(
+                recipientEmail,
+                "Your Account Access Has Been Restored",
+                "email/account-restored.html",
+                context,
+                "accountRestored"
         );
     }
 
