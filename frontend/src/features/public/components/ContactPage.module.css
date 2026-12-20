@@ -341,8 +341,8 @@
 .input:focus,
 .textarea:focus {
   outline: none;
-  border-color: var(--color-primary-500);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  border-color: var(--color-primary-600);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.2);
   background-color: var(--background-paper);
 }
 
