@@ -447,9 +447,7 @@
 .usernameCell,
 .emailCell,
 .rolesCell {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .userCell {
@@ -470,8 +468,6 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  overflow: hidden;
-  white-space: nowrap;
 }
 
 .roleBadge {
@@ -567,7 +563,7 @@
   flex-wrap: wrap;
 }
 
-.addBtn, .removeBtn, .delBtn, .editBtn {
+.addBtn, .removeBtn, .delBtn, .editBtn, .disableAccountBtn {
   font-size: 0.8rem;
   font-weight: 500;
   padding: 0.3rem 0.6rem;
@@ -610,6 +606,38 @@
   color: var(--color-danger);
   border-color: rgba(239, 68, 68, 0.2);
 }
+
+.disableAccountBtn {
+  padding: 0.35rem 0.5rem;
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--color-danger);
+  border-color: rgba(239, 68, 68, 0.27);
+}
+.disableAccountBtn:hover {
+  background-color: var(--color-danger);
+  color: white;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(239, 68, 68, 0.2);
+}
+
+.roleDormant {
+  opacity: 0.55;
+}
+
+.accountDisabledBadge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--color-danger);
+}
+
 .delBtn:hover {
   background-color: var(--color-danger);
   color: white;

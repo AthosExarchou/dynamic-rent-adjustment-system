@@ -11,7 +11,9 @@ import gr.hua.dit.dras.dto.AccountDeletionRequest;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.services.domain.UserService;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
+import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -54,6 +56,7 @@ public class UserApplicationService {
     private final ListingService listingService;
     private final TenantService tenantService;
     private final NotificationService notificationService;
+    private final SessionRegistry sessionRegistry;
 
     public UserApplicationService(
             UserService userService,
@@ -61,7 +64,8 @@ public class UserApplicationService {
             EmailService emailService,
             ListingService listingService,
             TenantService tenantService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            SessionRegistry sessionRegistry
     ) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
@@ -69,6 +73,7 @@ public class UserApplicationService {
         this.listingService = listingService;
         this.tenantService = tenantService;
         this.notificationService = notificationService;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Transactional
@@ -179,11 +184,13 @@ public class UserApplicationService {
             throw e;
         }
 
-        /* Send Email */
+        /* Expire the deleted account's sessions and send Email */
+        Runnable expireSessions = () -> SessionInvalidator.expireAll(sessionRegistry, targetEmail);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
+                    expireSessions.run();
                     try {
                         emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser);
                     } catch (Exception e) {
@@ -194,6 +201,7 @@ public class UserApplicationService {
                 }
             });
         } else {
+            expireSessions.run();
             try {
                 emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser);
             } catch (Exception e) {

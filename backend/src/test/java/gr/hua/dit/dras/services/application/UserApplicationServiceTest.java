@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -46,6 +47,8 @@ class UserApplicationServiceTest {
     private TenantService tenantService;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private SessionRegistry sessionRegistry;
 
     @InjectMocks
     private UserApplicationService userApplicationService;
@@ -92,6 +95,7 @@ class UserApplicationServiceTest {
 
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
+        verify(sessionRegistry).getAllPrincipals();
         assertThat(targetUser.getNotifications()).isEmpty();
     }
 
@@ -111,6 +115,7 @@ class UserApplicationServiceTest {
         verify(listingService).deleteAllListingsForOwner(owner);
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
+        verify(sessionRegistry).getAllPrincipals();
     }
 
     @Test
@@ -129,6 +134,7 @@ class UserApplicationServiceTest {
         verify(tenantService).prepareTenantForDeletion(tenant);
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
+        verify(sessionRegistry).getAllPrincipals();
     }
 
     @Test

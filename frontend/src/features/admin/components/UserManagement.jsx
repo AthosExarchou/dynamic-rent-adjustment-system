@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Users, Search, Filter, Check, X, SlidersHorizontal, ChevronDown, ChevronUp, Calendar, UserCheck, Pencil, Trash2, ShieldCheck, Hash, User, Mail, Settings } from 'lucide-react';
+import { Users, Search, Filter, Check, X, SlidersHorizontal, ChevronDown, ChevronUp, Calendar, UserCheck, Pencil, Trash2, UserRoundX, UserRoundCheck, ShieldCheck, Hash, User, Mail, Settings } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
@@ -89,6 +89,7 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [userToDelete, setUserToDelete] = useState(null);
+  const [userToDisable, setUserToDisable] = useState(null);
   const toast = useToast();
 
   const todayStr = getTodayStr();
@@ -213,11 +214,11 @@ export default function UserManagement() {
     setAppliedFilter(EMPTY_FILTER);
   };
 
-  const handleAddRole = async (userId, roleId) => {
+  const handleAddRole = async (userId, roleId, successMessage) => {
     const role = roles.find(r => r.id === roleId);
     try {
       await apiClient(`/user/role/add/${userId}/${roleId}`, { method: 'POST' });
-      toast.success(`Role ${role?.name || ''} added successfully.`);
+      toast.success(successMessage || `Role ${role?.name || ''} added successfully.`);
       fetchUsersAndRoles();
     } catch (err) {
       if (err.message && err.message.includes('PROFILE_REQUIRED')) {
@@ -229,15 +230,37 @@ export default function UserManagement() {
     }
   };
 
-  const handleRemoveRole = async (userId, roleId) => {
+  const handleRemoveRole = async (userId, roleId, successMessage) => {
     try {
       await apiClient(`/user/role/delete/${userId}/${roleId}`, { method: 'POST' });
-      toast.success('Role removed successfully.');
+      toast.success(successMessage || 'Role removed successfully.');
       fetchUsersAndRoles();
     } catch (err) {
       toast.error(err.message || 'Failed to remove role.');
       fetchUsersAndRoles();
     }
+  };
+
+  const handleEnableAccount = (userId) => {
+    const userRole = roles.find(r => r.name === 'USER');
+    if (!userRole) {
+      toast.error('USER role is not available.');
+      return;
+    }
+    handleAddRole(userId, userRole.id, 'Account access restored successfully.');
+  };
+
+  const handleDisableAccount = async () => {
+    if (!userToDisable)
+      return;
+    const targetUserId = userToDisable.id;
+    const userRole = roles.find(r => r.name === 'USER');
+    setUserToDisable(null);
+    if (!userRole) {
+      toast.error('USER role is not available.');
+      return;
+    }
+    await handleRemoveRole(targetUserId, userRole.id, 'Account disabled successfully.');
   };
 
   const confirmDeleteUser = (userId) => setUserToDelete(userId);
@@ -493,10 +516,21 @@ export default function UserManagement() {
                 <td className={styles.emailCell} title={u.email}>{u.email}</td>
                 <td className={styles.rolesCell} title={u.roles.join(', ')}>
                   <div className={styles.roleList}>
+                    {!u.roles.includes('ADMIN') && !u.roles.includes('USER') && (
+                      <span
+                        className={styles.accountDisabledBadge}
+                        title="Account access is disabled. Restore the USER role to reactivate this account."
+                      >
+                        Account Disabled
+                      </span>
+                    )}
                     {u.roles.slice(0, 2).map(role => (
                       <span
                         key={role}
-                        className={`${styles.roleBadge} ${styles[ROLE_BADGE_CLASS[role]] || styles.roleUser}`}
+                        className={`${styles.roleBadge} ${styles[ROLE_BADGE_CLASS[role]] || styles.roleUser} ${!u.roles.includes('ADMIN') && !u.roles.includes('USER') ? styles.roleDormant : ''}`}
+                        title={!u.roles.includes('ADMIN') && !u.roles.includes('USER')
+                          ? `${role} role is kept but inactive until account access is restored`
+                          : undefined}
                       >
                         {role}
                       </span>
@@ -521,7 +555,7 @@ export default function UserManagement() {
                         >
                           <Pencil size={15} />
                         </button>
-                        {roles.map(r => {
+                        {u.roles.includes('USER') && roles.filter(r => r.name !== 'USER').map(r => {
                           const hasRole = u.roles.some(ur => ur === r.name);
                           return hasRole ? (
                             <button
@@ -545,6 +579,25 @@ export default function UserManagement() {
                             </button>
                           );
                         })}
+                        {u.roles.includes('USER') ? (
+                          <button
+                            type="button"
+                            onClick={() => setUserToDisable(u)}
+                            className={styles.disableAccountBtn}
+                            title={`Disable ${u.username} by removing the USER role`}
+                          >
+                            <UserRoundX size={15} />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleEnableAccount(u.id)}
+                            className={styles.addBtn}
+                            title={`Restore ${u.username} by adding the USER role`}
+                          >
+                            <UserRoundCheck size={15} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => confirmDeleteUser(u.id)}
@@ -611,6 +664,17 @@ export default function UserManagement() {
           roleType={creatingProfileFor.roleType}
           onClose={() => setCreatingProfileFor(null)}
           onRefresh={fetchUsersAndRoles}
+        />
+      )}
+
+      {userToDisable && (
+        <ConfirmDialog
+          title="Disable Account"
+          message={`Disable ${userToDisable.username}'s account access? They will be signed out and unable to sign in until an administrator restores access. Their OWNER and TENANT roles and profiles will be kept.`}
+          confirmLabel="Disable Account"
+          variant="danger"
+          onConfirm={handleDisableAccount}
+          onCancel={() => setUserToDisable(null)}
         />
       )}
 
