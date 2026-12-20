@@ -7,10 +7,10 @@ import gr.hua.dit.dras.dto.ListingFilterPageResponse;
 import gr.hua.dit.dras.dto.PriceSuggestionDTO;
 import gr.hua.dit.dras.dto.PriceSuggestionRequestDTO;
 import gr.hua.dit.dras.entities.*;
+import gr.hua.dit.dras.model.AccountAccess;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.services.domain.*;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,8 +160,7 @@ public class ListingController {
                               BindingResult bindingResult,
                               @RequestParam(value = "firstName", required = false) String firstName,
                               @RequestParam(value = "lastName", required = false) String lastName,
-                              @RequestParam(value = "phoneNumber", required = false) String phoneNumber,
-                              HttpSession session
+                              @RequestParam(value = "phoneNumber", required = false) String phoneNumber
     ) {
         if (bindingResult.hasErrors()) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -201,7 +200,7 @@ public class ListingController {
         listingDTO.setImages(combinedImages);
 
         listingApplicationService.createListing(
-                listing, firstName, lastName, phoneNumber, session
+                listing, firstName, lastName, phoneNumber
         );
         return ResponseEntity.ok().build();
     }
@@ -360,6 +359,13 @@ public class ListingController {
                 map.put("status", (t != null && t.getRentalStatus() != null) ? t.getRentalStatus().name() : "APPLIED");
                 map.put("notes", app.getNotes());
                 map.put("appliedAt", app.getAppliedAt() != null ? app.getAppliedAt().toString() : null);
+                boolean hasTenantUser = t != null && t.getUser() != null;
+                boolean accountDisabled = hasTenantUser && !AccountAccess.hasAccess(t.getUser());
+                boolean tenantRoleRevoked = hasTenantUser
+                        && !AccountAccess.roleNames(t.getUser()).contains("TENANT");
+                map.put("accountDisabled", accountDisabled);
+                map.put("tenantRoleRevoked", tenantRoleRevoked);
+                map.put("canApprove", hasTenantUser && !accountDisabled && !tenantRoleRevoked);
                 return map;
             })
             .collect(Collectors.toList());

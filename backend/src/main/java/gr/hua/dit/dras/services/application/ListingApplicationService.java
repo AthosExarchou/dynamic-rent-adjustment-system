@@ -4,6 +4,7 @@ package gr.hua.dit.dras.services.application;
 import gr.hua.dit.dras.dto.ListingCreateDTO;
 import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
+import gr.hua.dit.dras.model.AccountAccess;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.repositories.*;
 import gr.hua.dit.dras.services.domain.ImageStorageService;
@@ -22,7 +23,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import jakarta.servlet.http.HttpSession;
 
 /**
  * Application service responsible for orchestrating listing-related workflows.
@@ -114,8 +114,7 @@ public class ListingApplicationService {
             Listing listing,
             String firstName,
             String lastName,
-            String phoneNumber,
-            HttpSession session
+            String phoneNumber
     ) {
         User user = requireUser();
 
@@ -467,7 +466,10 @@ public class ListingApplicationService {
     private void performTenantAssignment(Listing listing, Tenant approvedTenant) {
 
         User tenantUser = approvedTenant.getUser();
-        if (tenantUser == null || tenantUser.getRoles() == null
+        if (tenantUser == null || !AccountAccess.hasAccess(tenantUser)) {
+            throw new IllegalStateException(AccountAccess.REVOKED_MESSAGE);
+        }
+        if (tenantUser.getRoles() == null
                 || tenantUser.getRoles().stream().noneMatch(role -> "TENANT".equals(role.getName()))) {
             throw new IllegalStateException(
                     "Applicant's TENANT role was removed by an administrator.");

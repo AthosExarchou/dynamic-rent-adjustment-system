@@ -25,7 +25,6 @@ import java.util.Optional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import jakarta.servlet.http.HttpSession;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -212,7 +211,7 @@ class ListingApplicationServiceTest {
         User tenantUser = new User();
         ReflectionTestUtils.setField(tenantUser, "id", 2);
         tenantUser.setEmail("tenant@test.com");
-        tenantUser.setRoles(new HashSet<>(Set.of(tenantRole)));
+        tenantUser.setRoles(new HashSet<>(Set.of(tenantRole, new Role("USER"))));
 
         User rejectedUser = new User();
         ReflectionTestUtils.setField(rejectedUser, "id", 3);
@@ -297,6 +296,44 @@ class ListingApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should reject approval when applicant account access is disabled")
+    void shouldRejectApprovalWhenTenantAccountIsDisabled() {
+        User ownerUser = new User();
+        ReflectionTestUtils.setField(ownerUser, "id", 1);
+        ownerUser.setRoles(Set.of(new Role("OWNER")));
+
+        User disabledTenantUser = new User();
+        ReflectionTestUtils.setField(disabledTenantUser, "id", 2);
+        disabledTenantUser.setEmail("tenant@test.com");
+        disabledTenantUser.setRoles(new HashSet<>(Set.of(new Role("TENANT"))));
+
+        Owner owner = new Owner();
+        owner.setUser(ownerUser);
+
+        Tenant disabledTenant = new Tenant("Disabled", "Tenant", "1234567890");
+        ReflectionTestUtils.setField(disabledTenant, "id", 5);
+        disabledTenant.setUser(disabledTenantUser);
+
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 100);
+        listing.setStatus(ListingStatus.APPROVED);
+        listing.setOwner(owner);
+        listing.addApplicant(disabledTenant);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(ownerUser));
+        when(listingService.getListing(100)).thenReturn(listing);
+        when(tenantService.getTenant(5)).thenReturn(disabledTenant);
+
+        assertThatThrownBy(() -> listingApplicationService.approveTenantApplication(100, 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("account access was revoked");
+
+        assertThat(listing.getTenant()).isNull();
+        verify(userService, never()).updateUser(any());
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("Should reject tenant application via listing service")
     void shouldRejectTenantApplication() {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
@@ -337,10 +374,8 @@ class ListingApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("Should create listing for owner without invalidating session")
-    void shouldCreateListingWithoutInvalidatingSession() {
-        HttpSession mockSession = mock(HttpSession.class);
-
+    @DisplayName("Should create listing for existing owner")
+    void shouldCreateListingForOwner() {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
         when(userService.isUserOwner()).thenReturn(true);
         when(ownerService.getOwner(null)).thenReturn(testOwner);
@@ -348,9 +383,8 @@ class ListingApplicationServiceTest {
         Listing newListing = new Listing();
         newListing.setTitle("New Property");
 
-        listingApplicationService.createListing(newListing, null, null, null, mockSession);
+        listingApplicationService.createListing(newListing, null, null, null);
 
-        verify(mockSession, never()).invalidate();
         verify(listingService).saveListing(newListing);
         verify(ownerService).assignOwnerToListing(newListing.getId(), testOwner);
     }
@@ -518,7 +552,7 @@ class ListingApplicationServiceTest {
         Listing newListing = new Listing();
 
         assertThatThrownBy(() -> listingApplicationService
-                .createListing(newListing, null, null, null, null))
+                .createListing(newListing, null, null, null))
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessageContaining("Administrators are not permitted to create listings");
 

@@ -162,6 +162,7 @@ class ListingControllerTest {
         org.springframework.test.util.ReflectionTestUtils.setField(tenant, "id", 10);
         User user = new User();
         user.setEmail("jane@example.com");
+        user.setRoles(java.util.Set.of(new Role("USER"), new Role("TENANT")));
         tenant.setUser(user);
 
         listing.addApplicant(tenant, "I work from home and need high-speed internet");
@@ -180,5 +181,44 @@ class ListingControllerTest {
         assertThat(applicantMap.get("lastName")).isEqualTo("Doe");
         assertThat(applicantMap.get("notes")).isEqualTo("I work from home and need high-speed internet");
         assertThat(applicantMap.get("appliedAt")).isNotNull();
+        assertThat(applicantMap.get("accountDisabled")).isEqualTo(false);
+        assertThat(applicantMap.get("tenantRoleRevoked")).isEqualTo(false);
+        assertThat(applicantMap.get("canApprove")).isEqualTo(true);
+    }
+
+    @Test
+    @DisplayName("Should flag applicants whose TENANT role was revoked")
+    void testViewApplicationsTenantRoleRevoked() {
+        Listing listing = new Listing();
+        org.springframework.test.util.ReflectionTestUtils.setField(listing, "id", 101);
+        listing.setTitle("Athens Flat");
+        listing.setDescription("Great flat");
+        listing.setPrice(500);
+        listing.setPricePerM2(10);
+        listing.setAddress("Athens 123");
+        listing.setSizeM2(50);
+
+        Tenant tenant = new Tenant("Jane", "Doe", "+306912345678");
+        org.springframework.test.util.ReflectionTestUtils.setField(tenant, "id", 11);
+        User user = new User();
+        user.setEmail("jane@example.com");
+        user.setRoles(java.util.Set.of(new Role("USER")));
+        tenant.setUser(user);
+
+        listing.addApplicant(tenant, "I work from home and need high-speed internet");
+
+        when(listingApplicationService.viewApplications(101)).thenReturn(listing);
+
+        ResponseEntity<?> response = listingController.viewApplications(101);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        java.util.Map<?, ?> body = (java.util.Map<?, ?>) response.getBody();
+        assertThat(body).isNotNull();
+        java.util.List<?> applicants = (java.util.List<?>) body.get("applicants");
+        assertThat(applicants).hasSize(1);
+        java.util.Map<?, ?> applicantMap = (java.util.Map<?, ?>) applicants.get(0);
+        assertThat(applicantMap.get("accountDisabled")).isEqualTo(false);
+        assertThat(applicantMap.get("tenantRoleRevoked")).isEqualTo(true);
+        assertThat(applicantMap.get("canApprove")).isEqualTo(false);
     }
 }
