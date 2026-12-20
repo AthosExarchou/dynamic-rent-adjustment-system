@@ -196,11 +196,29 @@ export default function ListingApplications() {
                         <User size={18} className={styles.iconPrimary} />
                         <span>{a.firstName} {a.lastName}</span>
                       </h3>
-                      {a.appliedAt && (
-                        <span className={styles.appliedDateBadge} title={`Applied on ${new Date(a.appliedAt).toLocaleString()}`}>
-                          <Calendar size={13} /> {formatAppliedDate(a.appliedAt)}
-                        </span>
-                      )}
+                      <div className={styles.applicantBadges}>
+                        {a.accountDisabled && (
+                          <span
+                            className={styles.disabledAccountBadge}
+                            title="This applicant's account access was revoked by an administrator."
+                          >
+                            Account Disabled
+                          </span>
+                        )}
+                        {a.tenantRoleRevoked && (
+                          <span
+                            className={styles.disabledAccountBadge}
+                            title="This applicant's TENANT role was removed by an administrator."
+                          >
+                            Tenant Role Revoked
+                          </span>
+                        )}
+                        {a.appliedAt && (
+                          <span className={styles.appliedDateBadge} title={`Applied on ${new Date(a.appliedAt).toLocaleString()}`}>
+                            <Calendar size={13} /> {formatAppliedDate(a.appliedAt)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className={styles.cardBody}>
@@ -232,7 +250,14 @@ export default function ListingApplications() {
                       <div className={styles.actions}>
                         <button
                           onClick={() => handleApprove(a.id)}
-                          disabled={actionLoading?.id === a.id}
+                          disabled={actionLoading?.id === a.id || !a.canApprove}
+                          title={
+                            a.accountDisabled
+                              ? 'Account access was revoked; this applicant cannot be approved.'
+                              : a.tenantRoleRevoked
+                                ? 'The TENANT role was removed; this applicant cannot be approved.'
+                                : undefined
+                          }
                           className={`${styles.btn} ${styles.btnSuccess}`}
                         >
                           <CheckCircle size={16} /> {actionLoading?.id === a.id && actionLoading?.type === 'approve' ? 'Approving...' : 'Approve'}
