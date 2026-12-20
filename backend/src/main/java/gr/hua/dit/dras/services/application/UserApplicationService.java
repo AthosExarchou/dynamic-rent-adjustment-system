@@ -119,12 +119,13 @@ public class UserApplicationService {
         }
 
         /* Send Email */
+        String emailType = "selfDeleted";
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
                     try {
-                        emailService.sendAccountDeletionEmail(actorEmail, currentUser);
+                        emailService.sendAccountDeletionEmail(actorEmail, currentUser, emailType);
                     } catch (Exception e) {
                         log.error("SECURITY_AUDIT | event=SELF_DELETE | result=EMAIL_FAILED | actorId={} | actorEmail={}",
                                 actorId, actorEmail, e);
@@ -133,7 +134,7 @@ public class UserApplicationService {
             });
         } else {
             try {
-                emailService.sendAccountDeletionEmail(actorEmail, currentUser);
+                emailService.sendAccountDeletionEmail(actorEmail, currentUser, emailType);
             } catch (Exception e) {
                 log.error("SECURITY_AUDIT | event=SELF_DELETE | result=EMAIL_FAILED | actorId={} | actorEmail={}",
                         actorId, actorEmail, e);
@@ -185,6 +186,7 @@ public class UserApplicationService {
         }
 
         /* Expire the deleted account's sessions and send Email */
+        String emailType = "adminDeleted";
         Runnable expireSessions = () -> SessionInvalidator.expireAll(sessionRegistry, targetEmail);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -192,7 +194,7 @@ public class UserApplicationService {
                 public void afterCommit() {
                     expireSessions.run();
                     try {
-                        emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser);
+                        emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser, emailType);
                     } catch (Exception e) {
                         log.error("SECURITY_AUDIT | event=ADMIN_DELETE | result=EMAIL_FAILED | actorId={} " +
                                         "| actorEmail={} | targetId={} | targetEmail={}",
@@ -203,7 +205,7 @@ public class UserApplicationService {
         } else {
             expireSessions.run();
             try {
-                emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser);
+                emailService.sendAccountDeletionEmail(targetUser.getEmail(), targetUser, emailType);
             } catch (Exception e) {
                 log.error("SECURITY_AUDIT | event=ADMIN_DELETE | result=EMAIL_FAILED | actorId={} " +
                                 "| actorEmail={} | targetId={} | targetEmail={}",

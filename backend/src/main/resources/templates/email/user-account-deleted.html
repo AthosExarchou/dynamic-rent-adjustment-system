@@ -79,13 +79,17 @@
 <body>
   <div class="email-wrapper">
     <div class="email-header">
-      <h1>Account Deletion Request</h1>
+      <h1 th:if="${emailType eq 'adminDeleted'}">Admin Initiated Account Deletion</h1>
+      <h1 th:unless="${emailType eq 'adminDeleted'}">Account Deletion Request</h1>
     </div>
     <div class="email-body">
       <p>Dear <strong th:text="${username}">User</strong>,</p>
-      <p>We have successfully processed your request to delete your account.</p>
-      <p>All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
-      <p>We're sorry to see you go! If you ever decide to return, you are always welcome to register a new account.</p>
+      <p th:if="${emailType eq 'adminDeleted'}">Your account has been deleted by an administrator.</p>
+      <p th:unless="${emailType eq 'adminDeleted'}">We have successfully processed your request to delete your account.</p>
+      <p th:if="${emailType eq 'adminDeleted'}">All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
+      <p th:unless="${emailType eq 'adminDeleted'}">All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
+      <p th:if="${emailType eq 'adminDeleted'}">We're sorry to see you go! If you ever decide to return, you are always welcome to register a new account.</p>
+      <p th:unless="${emailType eq 'adminDeleted'}">We're sorry to see you go! If you ever decide to return, you are always welcome to register a new account.</p>
     </div>
     <div class="email-footer">
       <p>&copy; 2025 Dynamic Rent Adjustment System (DRAS). All rights reserved.</p>

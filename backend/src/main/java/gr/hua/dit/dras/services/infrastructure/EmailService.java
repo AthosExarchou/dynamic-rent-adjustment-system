@@ -232,17 +232,18 @@ public class EmailService {
         );
     }
 
-    public void sendAccountDeletionEmail(String recipientEmail, User user) {
+    public void sendAccountDeletionEmail(String recipientEmail, User user, String emailType) {
 
         Context context = new Context();
         context.setVariable("username", user.getUsername());
+        context.setVariable("emailType", emailType);
 
         sendHtmlEmail(
                 recipientEmail,
                 "Your Account Has Been Deleted",
                 "email/user-account-deleted.html",
                 context,
-                "accountDeleted"
+                emailType
         );
     }
 
