@@ -32,11 +32,12 @@ import {
   validateListingFilter,
 } from '../models/listing';
 import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../../../shared/utils/imageUtils';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 
 const PAGE_SIZE = 9;
 
 export default function ListingList() {
-  const { isAuthenticated, user, roles } = useAuth();
+  const { isAuthenticated, user, roles, hasAccountAccess } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
@@ -199,20 +200,20 @@ export default function ListingList() {
     setSearchParams({});
   };
 
-  const isUserOnly = isAuthenticated && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
-  const isOwner = isAuthenticated && roles.includes('OWNER') && !roles.includes('ADMIN');
+  const isUserOnly = isAuthenticated && hasAccountAccess && roles.includes('USER') && !roles.includes('OWNER') && !roles.includes('ADMIN');
+  const isOwner = isAuthenticated && hasAccountAccess && roles.includes('OWNER') && !roles.includes('ADMIN');
   // Owners can rent other owners' properties, only admins and the listing's own owner are blocked.
   // Users whose TENANT role was revoked keep their tenant profile but lose apply access.
   const canApplyToListing = (listing) => (
     isAuthenticated
+    && hasAccountAccess
     && !roles.includes('ADMIN')
     && (roles.includes('TENANT') || !user?.hasTenantProfile)
     && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
   );
   const tenantAccessRevoked = isAuthenticated
-    && !roles.includes('ADMIN')
-    && user?.hasTenantProfile
-    && !roles.includes('TENANT');
+    && hasAccountAccess
+    && isRoleAccessRevoked(user, roles, 'TENANT');
 
   return (
     <div className={styles.container}>

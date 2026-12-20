@@ -33,6 +33,7 @@ import { getBackLabel } from '../../../shared/utils/routeUtils';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import { LocationMap } from '../../../shared/components/Map';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './ListingDetail.module.css';
 import PriceDropIndicator, { computeAvgPricePerM2 } from './PriceDropIndicator';
 
@@ -58,7 +59,7 @@ export default function ListingDetail() {
   const location = useLocation();
   const backPath = location.state?.from || '/listings';
   const backLabel = getBackLabel(backPath);
-  const { isAuthenticated, user, roles } = useAuth();
+  const { isAuthenticated, user, roles, hasAccountAccess } = useAuth();
   const [listing, setListing] = useState(null);
   const [avgPricePerM2, setAvgPricePerM2] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -216,14 +217,16 @@ export default function ListingDetail() {
   // Owners can rent other owners' properties, only admins and the listing's own owner are blocked.
   // Users whose TENANT role was revoked keep their tenant profile but lose apply access.
   const canApply = isAuthenticated
+    && hasAccountAccess
     && !roles.includes('ADMIN')
     && (roles.includes('TENANT') || !user?.hasTenantProfile)
     && !isOwnListing;
   const tenantAccessRevoked = isAuthenticated
-    && !roles.includes('ADMIN')
-    && user?.hasTenantProfile
-    && !roles.includes('TENANT');
-  const canEdit = (user?.id != null && listing?.owner?.userId === user.id) || roles.includes('ADMIN');
+    && hasAccountAccess
+    && isRoleAccessRevoked(user, roles, 'TENANT');
+  const canEdit = hasAccountAccess
+    && (roles.includes('ADMIN')
+      || (roles.includes('OWNER') && user?.id != null && listing?.owner?.userId === user.id));
   const currentImageSrc = hasImages
     ? (getImageUrl(rawImages[activeImageIndex]) || DEFAULT_LISTING_IMAGE)
     : DEFAULT_LISTING_IMAGE;

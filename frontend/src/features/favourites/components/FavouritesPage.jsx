@@ -27,6 +27,7 @@ import { Pagination } from '../../../shared/components/Pagination';
 import { Select } from '../../../shared/components/Select';
 import apiClient from '../../../shared/api/client';
 import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './FavouritesPage.module.css';
 
 const PAGE_SIZE = 9;
@@ -50,7 +51,7 @@ export default function FavouritesPage() {
     discardGuestFavourites,
     syncing
   } = useFavourites();
-  const { isAuthenticated, user, roles } = useAuth();
+  const { isAuthenticated, user, roles, hasAccountAccess } = useAuth();
   const toast = useToast();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -64,14 +65,14 @@ export default function FavouritesPage() {
   // tenant profile but lose apply access.
   const canApplyToListing = (listing) => (
     isAuthenticated
+    && hasAccountAccess
     && !roles.includes('ADMIN')
     && (roles.includes('TENANT') || !user?.hasTenantProfile)
     && !(listing?.owner?.userId != null && user?.id != null && listing.owner.userId === user.id)
   );
   const tenantAccessRevoked = isAuthenticated
-    && !roles.includes('ADMIN')
-    && user?.hasTenantProfile
-    && !roles.includes('TENANT');
+    && hasAccountAccess
+    && isRoleAccessRevoked(user, roles, 'TENANT');
 
   const currentPage = Math.max(1, Number(searchParams.get('page')) || 1);
 

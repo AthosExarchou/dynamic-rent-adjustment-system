@@ -7,6 +7,7 @@ import { useToast } from '../../../shared/components/Toast';
 import { TENANT_CONSTRAINTS } from '../models/tenant';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import { getBackLabel } from '../../../shared/utils/routeUtils';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './TenantForm.module.css';
 
 export default function TenantForm() {
@@ -37,7 +38,7 @@ export default function TenantForm() {
   };
 
   const isTenant = roles.includes('TENANT');
-  const tenantAccessRevoked = Boolean(user?.hasTenantProfile && !isTenant);
+  const tenantAccessRevoked = isRoleAccessRevoked(user, roles, 'TENANT');
 
   useEffect(() => {
     const controller = new AbortController();

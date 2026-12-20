@@ -5,6 +5,7 @@ import { UserCircle, Shield, Settings, Key, Trash2, Briefcase, Calendar, Clock, 
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
 import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import UserAvatar from '../../../shared/components/UserAvatar';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './Profile.module.css';
 
 const formatDate = (dateStr) => {
@@ -15,13 +16,13 @@ const formatDate = (dateStr) => {
 };
 
 export default function Profile() {
-  const { user, roles } = useAuth();
+  const { user, roles, hasAccountAccess } = useAuth();
   const nameParts = [user?.firstName, user?.lastName].map(part => (part || '').trim()).filter(Boolean);
   const repeatedName = nameParts.length === 2 && nameParts[0].toLowerCase() === nameParts[1].toLowerCase();
   const displayName = repeatedName ? nameParts[0] : nameParts.join(' ') || user?.username || 'User';
   const hasName = nameParts.length > 0;
-  const ownerAccessRevoked = Boolean(user?.hasOwnerProfile && !roles.includes('OWNER') && !roles.includes('ADMIN'));
-  const tenantAccessRevoked = Boolean(user?.hasTenantProfile && !roles.includes('TENANT') && !roles.includes('ADMIN'));
+  const ownerAccessRevoked = isRoleAccessRevoked(user, roles, 'OWNER');
+  const tenantAccessRevoked = isRoleAccessRevoked(user, roles, 'TENANT');
 
   return (
     <div className={styles.container}>
@@ -92,23 +93,25 @@ export default function Profile() {
           <div className={styles.actionsContainer}>
             <h4 className={styles.actionsTitle}>Account Management</h4>
             <div className={styles.actionsGrid}>
-              {!roles.includes('ADMIN') && !user?.isSystem && (
+              {hasAccountAccess && !roles.includes('ADMIN') && !user?.isSystem && (
                 <Link to="/profile/edit" className={`${styles.actionBtn} ${styles.btnPrimary}`}>
                   <Settings size={18} /> Edit Profile Details
                 </Link>
               )}
 
-              {!roles.includes('OWNER') && !user?.hasOwnerProfile && !roles.includes('ADMIN') && !user?.isSystem && (
+              {hasAccountAccess && !roles.includes('OWNER') && !user?.hasOwnerProfile && !roles.includes('ADMIN') && !user?.isSystem && (
                 <Link to="/owner/new" className={`${styles.actionBtn} ${styles.btnOutlinePrimary}`}>
                   <Briefcase size={18} /> Register as Owner
                 </Link>
               )}
 
-              <Link to="/profile/password" className={`${styles.actionBtn} ${styles.btnOutlinePrimary}`}>
-                <Key size={18} /> Change Password
-              </Link>
+              {hasAccountAccess && (
+                <Link to="/profile/password" className={`${styles.actionBtn} ${styles.btnOutlinePrimary}`}>
+                  <Key size={18} /> Change Password
+                </Link>
+              )}
 
-              {!roles.includes('ADMIN') && !user?.isSystem && (
+              {hasAccountAccess && !roles.includes('ADMIN') && !user?.isSystem && (
                 <Link to="/profile/delete" className={`${styles.actionBtn} ${styles.btnDanger}`}>
                   <Trash2 size={18} /> Delete Account
                 </Link>

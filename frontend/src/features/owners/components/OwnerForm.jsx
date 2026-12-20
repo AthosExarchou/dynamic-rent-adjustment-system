@@ -6,6 +6,7 @@ import { useAuth } from '../../auth';
 import { useToast } from '../../../shared/components/Toast';
 import { OWNER_CONSTRAINTS } from '../models/owner';
 import { InfoTooltip } from '../../../shared/components/InfoTooltip';
+import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './OwnerForm.module.css';
 
 export default function OwnerForm() {
@@ -14,7 +15,7 @@ export default function OwnerForm() {
   const toast = useToast();
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
   const [loading, setLoading] = useState(false);
-  const ownerAccessRevoked = Boolean(user?.hasOwnerProfile && !roles?.includes('OWNER'));
+  const ownerAccessRevoked = isRoleAccessRevoked(user, roles, 'OWNER');
 
   React.useEffect(() => {
     if (roles?.includes('OWNER')) {
