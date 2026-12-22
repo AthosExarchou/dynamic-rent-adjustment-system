@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      background-color: #f0f2f5;
+      margin: 0;
+      padding: 40px 0;
+    }
+    .email-wrapper {
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+    .email-header {
+      background: linear-gradient(135deg, #0062ff 0%, #004aad 100%);
+      padding: 30px 20px;
+      text-align: center;
+      color: #ffffff;
+    }
+    .email-header h1 {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 1px;
+    }
+    .email-body {
+      padding: 30px;
+      color: #333333;
+      line-height: 1.6;
+    }
+    .email-footer {
+      background-color: #f8f9fa;
+      padding: 20px;
+      text-align: center;
+      font-size: 13px;
+      color: #6c757d;
+      border-top: 1px solid #eeeeee;
+    }
+  </style>
+</head>
+<body>
+  <div class="email-wrapper">
+    <div class="email-header">
+      <h1>Account Access Disabled</h1>
+    </div>
+    <div class="email-body">
+      <p>Dear <strong th:text="${username}">User</strong>,</p>
+      <p>Your account access has been disabled by an administrator.</p>
+      <p>You will not be able to log in until an administrator restores your account access.</p>
+      <p>If you believe this was a mistake or would like to discuss this action, please contact the administrator at <a href="mailto:dras.system@gmail.com" style="color: #0062ff;">dras.system@gmail.com</a>.</p>
+    </div>
+    <div class="email-footer">
+      <p>&copy; 2025 Dynamic Rent Adjustment System (DRAS). All rights reserved.</p>
+      <p>If you have any questions, contact support at <a href="mailto:dras.system@gmail.com" style="color: #0062ff;">dras.system@gmail.com</a></p>
+    </div>
+  </div>
+</body>
+</html>
