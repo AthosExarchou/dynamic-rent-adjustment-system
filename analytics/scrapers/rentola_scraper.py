@@ -632,7 +632,7 @@ def run_scraper(max_pages, image_download=False, mode="normal"):
                     print("No cookie banner found or already dismissed.")
 
             except Exception as e:
-                print(f"️Cookie handling failed or not needed: {e}")
+                print(f"Cookie handling failed or not needed: {e}")
 
         # Waits for listings or break if none found
         try:
