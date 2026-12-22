@@ -189,9 +189,19 @@ public class UserController {
         Role role = roleRepository.findById(role_id)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid role ID: " + role_id));
 
-        user.getRoles().remove(role);
-        userService.updateUser(user);
-        SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
+        boolean removed = user.getRoles().remove(role);
+        if (removed) {
+            userService.updateUser(user);
+            SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
+
+            if ("USER".equals(role.getName())) {
+                try {
+                    emailService.sendAccountDisabledEmail(user.getEmail(), user);
+                } catch (Exception e) {
+                    log.warn("Failed to send account disabled email to user [{}]: {}", user.getUsername(), e.getMessage());
+                }
+            }
+        }
 
         return ResponseEntity.ok().build();
     }
@@ -255,11 +265,13 @@ public class UserController {
                 );
 
             case "USER":
-                assignRole(user, "USER");
-                try {
-                    emailService.sendAccountRestoredEmail(user.getEmail(), user);
-                } catch (Exception e) {
-                    log.warn("Failed to send account restored email to user [{}]: {}", user.getUsername(), e.getMessage());
+                boolean restored = assignRole(user, "USER");
+                if (restored) {
+                    try {
+                        emailService.sendAccountRestoredEmail(user.getEmail(), user);
+                    } catch (Exception e) {
+                        log.warn("Failed to send account restored email to user [{}]: {}", user.getUsername(), e.getMessage());
+                    }
                 }
                 return ResponseEntity.ok().build();
 
@@ -271,7 +283,7 @@ public class UserController {
     /**
      * Safely assigns a role to a user if not already present, then persists the user.
      */
-    private void assignRole(User user, String roleName) {
+    private boolean assignRole(User user, String roleName) {
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new IllegalStateException("Role not configured: " + roleName));
         if (!user.getRoles().contains(role)) {
@@ -279,7 +291,9 @@ public class UserController {
             userService.updateUser(user);
             userService.refreshAuthenticationRoles(user);
             SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
+            return true;
         }
+        return false;
     }
 
     @Secured("ADMIN")
