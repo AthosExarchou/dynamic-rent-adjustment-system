@@ -106,6 +106,7 @@ class EmailServiceTest {
         listing.setYearBuilt(2007);
         listing.setRejectionReason("Missing documents");
         listing.setOwner(owner);
+        ReflectionTestUtils.setField(listing, "id", 42);
         return listing;
     }
 
@@ -304,13 +305,13 @@ class EmailServiceTest {
         );
 
         String html = extractHtml(mimeMessage);
-        assertThat(html).contains("NewName");
+        assertThat(html).contains("NewName", "OldName", "old@example.com");
         assertThat(html).contains("http://localhost:5173/profile");
         verify(mailSender).send(mimeMessage);
         verify(notificationService).createNotificationByEmail(
                 "new@example.com",
                 "Your account details have been updated",
-                "Your account details have been updated successfully."
+                "Your username and email address have been updated."
         );
     }
 
@@ -332,7 +333,7 @@ class EmailServiceTest {
         verify(notificationService).createNotificationByEmail(
                 "owner@example.com",
                 "Your Listing Has Been Deleted",
-                "Your listing has been successfully deleted."
+                "Your listing \"Sunny Flat\" (ID 42) has been successfully deleted."
         );
     }
 
@@ -359,14 +360,23 @@ class EmailServiceTest {
                 "listingRentedToSomeoneElse",
                 "listingResubmittedAdmin"
         };
+        String[] expectedPaths = {
+                "/my-applications",
+                "/my-listings",
+                "/my-listings",
+                "/my-listings",
+                "/listings",
+                "/listings",
+                "/admin/approvals"
+        };
         String[] expectedMessages = {
-                "Your listing application has been approved.",
-                "Your new listing was successfully created and is now pending admin approval.",
-                "Great news! Your listing has been approved by the administrator and is now live.",
-                "Unfortunately, your listing has been rejected by the administrator.",
-                "Your application has been rejected by the listing owner.",
-                "A listing you applied for has been rented to someone else.",
-                "A previously rejected listing has been updated and re-submitted for approval."
+                "Your application for listing \"Sunny Flat\" (ID 42) has been approved.",
+                "Your new listing \"Sunny Flat\" (ID 42) was successfully created and is now pending admin approval.",
+                "Great news! Your listing \"Sunny Flat\" (ID 42) has been approved by the administrator and is now live.",
+                "Unfortunately, your listing \"Sunny Flat\" (ID 42) has been rejected by the administrator.",
+                "Your application for listing \"Sunny Flat\" (ID 42) has been rejected by the listing owner.",
+                "The listing you applied for, \"Sunny Flat\" (ID 42), has been rented to someone else.",
+                "A previously rejected listing \"Sunny Flat\" (ID 42) has been updated and re-submitted for approval."
         };
 
         for (String type : types) {
@@ -378,6 +388,7 @@ class EmailServiceTest {
             MimeMessage message = messages.get(i);
             String html = extractHtml(message);
             assertThat(html).contains("Recipient Name", "Sunny Flat", "Near center", "Bright apartment", "12 €/m²");
+            assertThat(html).contains("http://localhost:5173" + expectedPaths[i]);
             assertThat(html).doesNotContain("Images:");
             verify(mailSender).send(message);
         }

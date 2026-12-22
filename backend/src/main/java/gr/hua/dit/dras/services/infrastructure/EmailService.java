@@ -79,25 +79,11 @@ public class EmailService {
 
             // Mirror email as an in-app notification regardless of email delivery success
             try {
-                String notifMessage;
-                if (emailType.equals("welcome")) notifMessage = "Welcome to Dynamic Rent Adjustment System!";
-                else if (emailType.equals("tenantApproval")) notifMessage = "Your listing application has been approved.";
-                else if (emailType.equals("ownerCreated")) notifMessage = "Your new listing was successfully created and is now pending admin approval.";
-                else if (emailType.equals("adminApproved")) notifMessage = "Great news! Your listing has been approved by the administrator and is now live.";
-                else if (emailType.equals("adminRejected")) notifMessage = "Unfortunately, your listing has been rejected by the administrator.";
-                else if (emailType.equals("accountRestored")) notifMessage = "Great news! Your account access has been restored by the administrator.";
-                else if (emailType.equals("accountDisabled")) notifMessage = "Your account access has been disabled by the administrator.";
-                else if (emailType.equals("ownerRejectedApplication")) notifMessage = "Your application has been rejected by the listing owner.";
-                else if (emailType.equals("listingDeleted")) notifMessage = "Your listing has been successfully deleted.";
-                else if (emailType.equals("listingRentedToSomeoneElse")) notifMessage = "A listing you applied for has been rented to someone else.";
-                else if (emailType.equals("userDetailsChanged")) notifMessage = "Your account details have been updated successfully.";
-                else if (emailType.equals("adminDeleted")) notifMessage = "Your account has been deleted by an administrator.";
-                else if (emailType.equals("selfDeleted") || emailType.equals("accountDeleted")) notifMessage = "Your account has been deleted. We hope to see you again.";
-                else if (emailType.equals("passwordResetCode")) notifMessage = "A 6-digit confirmation code was requested to reset your password.";
-                else if (emailType.equals("listingResubmittedAdmin")) notifMessage = "A previously rejected listing has been updated and re-submitted for approval.";
-                else notifMessage = subject;
-
-                notificationService.createNotificationByEmail(to, subject, notifMessage);
+                notificationService.createNotificationByEmail(
+                        to,
+                        subject,
+                        resolveNotificationMessage(emailType, subject, context)
+                );
             } catch (Exception notifEx) {
                 log.warn("Failed to create in-app notification [type={}] to [{}]: {}", emailType, to, notifEx.getMessage());
             }
@@ -114,6 +100,79 @@ public class EmailService {
             log.warn("Failed to send email [type={}] to [{}]: {}",
                     emailType, to, e.getMessage(), e);
         }
+    }
+
+    private String resolveNotificationMessage(String emailType, String subject, Context context) {
+        String listingLabel = resolveListingLabel(context);
+        return switch (emailType) {
+            case "welcome" -> "Welcome to Dynamic Rent Adjustment System!";
+            case "tenantApproval" -> listingLabel != null
+                    ? "Your application for listing " + listingLabel + " has been approved."
+                    : "Your listing application has been approved.";
+            case "ownerCreated" -> listingLabel != null
+                    ? "Your new listing " + listingLabel + " was successfully created and is now pending admin approval."
+                    : "Your new listing was successfully created and is now pending admin approval.";
+            case "adminApproved" -> listingLabel != null
+                    ? "Great news! Your listing " + listingLabel + " has been approved by the administrator and is now live."
+                    : "Great news! Your listing has been approved by the administrator and is now live.";
+            case "adminRejected" -> listingLabel != null
+                    ? "Unfortunately, your listing " + listingLabel + " has been rejected by the administrator."
+                    : "Unfortunately, your listing has been rejected by the administrator.";
+            case "accountRestored" -> "Great news! Your account access has been restored by the administrator.";
+            case "accountDisabled" -> "Your account access has been disabled by the administrator.";
+            case "ownerRejectedApplication" -> listingLabel != null
+                    ? "Your application for listing " + listingLabel + " has been rejected by the listing owner."
+                    : "Your application has been rejected by the listing owner.";
+            case "listingDeleted" -> listingLabel != null
+                    ? "Your listing " + listingLabel + " has been successfully deleted."
+                    : "Your listing has been successfully deleted.";
+            case "listingRentedToSomeoneElse" -> listingLabel != null
+                    ? "The listing you applied for, " + listingLabel + ", has been rented to someone else."
+                    : "A listing you applied for has been rented to someone else.";
+            case "userDetailsChanged" -> resolveUserDetailsChangedMessage(context);
+            case "adminDeleted" -> "Your account has been deleted by an administrator.";
+            case "selfDeleted", "accountDeleted" -> "Your account has been deleted. We hope to see you again.";
+            case "passwordResetCode" -> "A 6-digit confirmation code was requested to reset your password.";
+            case "listingResubmittedAdmin" -> listingLabel != null
+                    ? "A previously rejected listing " + listingLabel + " has been updated and re-submitted for approval."
+                    : "A previously rejected listing has been updated and re-submitted for approval.";
+            default -> subject;
+        };
+    }
+
+    private String resolveListingLabel(Context context) {
+        Object listingVariable = context.getVariable("listing");
+        if (!(listingVariable instanceof Listing listing)) {
+            return null;
+        }
+        String title = listing.getTitle();
+        Integer id = listing.getId();
+        boolean hasTitle = title != null && !title.isBlank();
+        if (hasTitle && id != null) {
+            return "\"" + title.trim() + "\" (ID " + id + ")";
+        }
+        if (hasTitle) {
+            return "\"" + title.trim() + "\"";
+        }
+        if (id != null) {
+            return "ID " + id;
+        }
+        return null;
+    }
+
+    private String resolveUserDetailsChangedMessage(Context context) {
+        boolean usernameChanged = Boolean.TRUE.equals(context.getVariable("usernameChanged"));
+        boolean emailChanged = Boolean.TRUE.equals(context.getVariable("emailChanged"));
+        if (usernameChanged && emailChanged) {
+            return "Your username and email address have been updated.";
+        }
+        if (usernameChanged) {
+            return "Your username has been updated.";
+        }
+        if (emailChanged) {
+            return "Your email address has been updated.";
+        }
+        return "Your account details have been updated successfully.";
     }
 
     public void sendWelcomeEmail(String recipientEmail, User user) {
