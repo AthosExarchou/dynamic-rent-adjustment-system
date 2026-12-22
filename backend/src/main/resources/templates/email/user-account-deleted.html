@@ -86,9 +86,8 @@
       <p>Dear <strong th:text="${username}">User</strong>,</p>
       <p th:if="${emailType eq 'adminDeleted'}">Your account has been deleted by an administrator.</p>
       <p th:unless="${emailType eq 'adminDeleted'}">We have successfully processed your request to delete your account.</p>
-      <p th:if="${emailType eq 'adminDeleted'}">All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
-      <p th:unless="${emailType eq 'adminDeleted'}">All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
-      <p th:if="${emailType eq 'adminDeleted'}">We're sorry to see you go! If you ever decide to return, you are always welcome to register a new account.</p>
+      <p>All your personal data, listings, and applications have been permanently removed from the Dynamic Rent Adjustment System.</p>
+      <p th:if="${emailType eq 'adminDeleted'}">If you believe this was a mistake or would like to discuss this action, please contact the administrator at <a href="mailto:dras.system@gmail.com" style="color: #0062ff;">dras.system@gmail.com</a>.</p>
       <p th:unless="${emailType eq 'adminDeleted'}">We're sorry to see you go! If you ever decide to return, you are always welcome to register a new account.</p>
     </div>
     <div class="email-footer">
