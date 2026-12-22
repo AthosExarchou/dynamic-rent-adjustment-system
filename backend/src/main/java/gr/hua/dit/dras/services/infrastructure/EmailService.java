@@ -86,11 +86,13 @@ public class EmailService {
                 else if (emailType.equals("adminApproved")) notifMessage = "Great news! Your listing has been approved by the administrator and is now live.";
                 else if (emailType.equals("adminRejected")) notifMessage = "Unfortunately, your listing has been rejected by the administrator.";
                 else if (emailType.equals("accountRestored")) notifMessage = "Great news! Your account access has been restored by the administrator.";
+                else if (emailType.equals("accountDisabled")) notifMessage = "Your account access has been disabled by the administrator.";
                 else if (emailType.equals("ownerRejectedApplication")) notifMessage = "Your application has been rejected by the listing owner.";
                 else if (emailType.equals("listingDeleted")) notifMessage = "Your listing has been successfully deleted.";
                 else if (emailType.equals("listingRentedToSomeoneElse")) notifMessage = "A listing you applied for has been rented to someone else.";
                 else if (emailType.equals("userDetailsChanged")) notifMessage = "Your account details have been updated successfully.";
-                else if (emailType.equals("accountDeleted")) notifMessage = "Your account has been deleted. We hope to see you again.";
+                else if (emailType.equals("adminDeleted")) notifMessage = "Your account has been deleted by an administrator.";
+                else if (emailType.equals("selfDeleted") || emailType.equals("accountDeleted")) notifMessage = "Your account has been deleted. We hope to see you again.";
                 else if (emailType.equals("passwordResetCode")) notifMessage = "A 6-digit confirmation code was requested to reset your password.";
                 else if (emailType.equals("listingResubmittedAdmin")) notifMessage = "A previously rejected listing has been updated and re-submitted for approval.";
                 else notifMessage = subject;
@@ -201,6 +203,7 @@ public class EmailService {
     ) {
 
         Context context = new Context();
+        context.setVariable("username", newUsername);
         context.setVariable("newUsername", newUsername);
         context.setVariable("oldUsername", oldUsername);
         context.setVariable("newEmail", newEmail);
@@ -221,7 +224,7 @@ public class EmailService {
 
         Context context = new Context();
         context.setVariable("listing", listing);
-        context.setVariable("ownerName",
+        context.setVariable("name",
                 listing.getOwner().getUser().getUsername());
 
         sendHtmlEmail(
@@ -259,6 +262,20 @@ public class EmailService {
                 "email/account-restored.html",
                 context,
                 "accountRestored"
+        );
+    }
+
+    public void sendAccountDisabledEmail(String recipientEmail, User user) {
+
+        Context context = new Context();
+        context.setVariable("username", user.getUsername());
+
+        sendHtmlEmail(
+                recipientEmail,
+                "Your Account Access Has Been Disabled",
+                "email/account-disabled.html",
+                context,
+                "accountDisabled"
         );
     }
 
