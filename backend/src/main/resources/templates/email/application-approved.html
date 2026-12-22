@@ -79,7 +79,7 @@
 <body>
   <div class="email-wrapper">
     <div class="email-header">
-      <h1>Application Approved! 🎉</h1>
+      <h1>Application Approved!</h1>
     </div>
     <div class="email-body">
       <p>Dear <strong th:text="${name}">Tenant</strong>,</p>
@@ -141,7 +141,7 @@
         </tbody>
       </table>
       <p>The property owner will contact you shortly to finalize the lease agreement and rental terms.</p>
-      <a th:href="${publicUrl} + '/profile'" class="btn">View Application Details</a>
+      <a th:href="${publicUrl} + '/my-applications'" class="btn">View Your Applications</a>
     </div>
     <div class="email-footer">
       <p>&copy; 2025 Dynamic Rent Adjustment System (DRAS). All rights reserved.</p>
