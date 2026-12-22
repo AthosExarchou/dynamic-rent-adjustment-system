@@ -167,6 +167,43 @@ public class UserControllerTest {
         assertFalse(user.getRoles().contains(role));
         verify(userService).updateUser(user);
         verify(sessionRegistry).getAllPrincipals();
+        verify(emailService).sendAccountDisabledEmail("test@example.com", user);
+    }
+
+    @Test
+    void deleteRolefromUser_RemovingNonUserRole_DoesNotSendDisabledEmail() {
+        Role userRole = new Role("USER");
+        Role ownerRole = new Role("OWNER");
+        ReflectionTestUtils.setField(ownerRole, "id", 4);
+        user.setRoles(new java.util.HashSet<>(Set.of(userRole, ownerRole)));
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(roleRepository.findById(4)).thenReturn(Optional.of(ownerRole));
+
+        ResponseEntity<?> response = userController.deleteRolefromUser(1, 4);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertFalse(user.getRoles().contains(ownerRole));
+        assertTrue(user.getRoles().contains(userRole));
+        verify(emailService, never()).sendAccountDisabledEmail(any(), any());
+    }
+
+    @Test
+    void deleteRolefromUser_RoleNotAssigned_DoesNotUpdateExpireOrSendEmail() {
+        Role userRole = new Role("USER");
+        Role ownerRole = new Role("OWNER");
+        ReflectionTestUtils.setField(ownerRole, "id", 4);
+        user.setRoles(new java.util.HashSet<>(Set.of(userRole)));
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(roleRepository.findById(4)).thenReturn(Optional.of(ownerRole));
+
+        ResponseEntity<?> response = userController.deleteRolefromUser(1, 4);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(userService, never()).updateUser(any());
+        verify(sessionRegistry, never()).getAllPrincipals();
+        verify(emailService, never()).sendAccountDisabledEmail(any(), any());
     }
 
     @Test
@@ -200,6 +237,7 @@ public class UserControllerTest {
         assertTrue(user.getRoles().contains(tenantRole));
         assertEquals(owner, user.getOwner());
         assertEquals(tenant, user.getTenant());
+        verify(emailService).sendAccountDisabledEmail("test@example.com", user);
     }
 
     @Test
@@ -219,6 +257,24 @@ public class UserControllerTest {
         assertTrue(user.getRoles().contains(role));
         verify(userService).updateUser(user);
         verify(sessionRegistry).getAllPrincipals();
+        verify(emailService).sendAccountRestoredEmail("test@example.com", user);
+    }
+
+    @Test
+    void addRoletoUser_UserRoleAlreadyPresent_DoesNotSendRestoredEmail() {
+        Role role = new Role("USER");
+        ReflectionTestUtils.setField(role, "id", 2);
+        user.setRoles(new java.util.HashSet<>(Set.of(role)));
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(roleRepository.findById(2)).thenReturn(Optional.of(role));
+        when(roleRepository.findByName("USER")).thenReturn(Optional.of(role));
+
+        ResponseEntity<?> response = userController.addRoletoUser(1, 2);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(userService, never()).updateUser(any());
+        verify(emailService, never()).sendAccountRestoredEmail(any(), any());
     }
 
     @Test
