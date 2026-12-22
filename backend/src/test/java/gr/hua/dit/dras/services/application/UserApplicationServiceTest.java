@@ -95,6 +95,7 @@ class UserApplicationServiceTest {
 
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
+        verify(emailService).sendAccountDeletionEmail("testuser44new5@gmail.com", targetUser, "adminDeleted");
         verify(sessionRegistry).getAllPrincipals();
         assertThat(targetUser.getNotifications()).isEmpty();
     }
@@ -151,6 +152,7 @@ class UserApplicationServiceTest {
 
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
+        verify(emailService).sendAccountDeletionEmail("testuser44new5@gmail.com", targetUser, "selfDeleted");
         assertThat(targetUser.getNotifications()).isEmpty();
     }
 }
