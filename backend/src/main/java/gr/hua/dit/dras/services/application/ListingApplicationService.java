@@ -229,7 +229,7 @@ public class ListingApplicationService {
                 .toList();
         deleteImagesAfterCommit(removedImages);
 
-        if (wasRejected) {
+        if (wasRejected && !isAdmin) {
             notifyAdminsOfResubmittedListing(updated);
         }
 

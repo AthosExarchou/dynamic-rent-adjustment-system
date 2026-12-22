@@ -513,6 +513,34 @@ class ListingApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should preserve REJECTED status and not notify admins when admin edits a rejected listing")
+    void shouldPreserveRejectedStatusWhenAdminEdits() {
+        testListing.setStatus(ListingStatus.REJECTED);
+
+        User adminUser = new User();
+        ReflectionTestUtils.setField(adminUser, "id", 99);
+        adminUser.setRoles(Set.of(new Role("ADMIN")));
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setTitle("Admin Clarification");
+        dto.setDescription("Admin updated desc");
+        dto.setPrice(650);
+        dto.setAddress("Athens 123");
+        dto.setSizeM2(50);
+        dto.setPropertyType(PropertyType.APARTMENT);
+        dto.setRentalDuration(RentalDuration.LONG_TERM);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        when(listingService.updateListing(testListing)).thenReturn(testListing);
+
+        Listing updated = listingApplicationService.editListing(100, dto);
+
+        assertThat(updated.getStatus()).isEqualTo(ListingStatus.REJECTED);
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("Should preserve APPROVED status when admin edits an approved listing")
     void shouldPreserveApprovedStatusWhenAdminEdits() {
         testListing.setStatus(ListingStatus.APPROVED);
