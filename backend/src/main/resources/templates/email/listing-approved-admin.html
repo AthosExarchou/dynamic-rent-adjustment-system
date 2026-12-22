@@ -90,6 +90,14 @@
             <th>Title:</th>
             <td th:text="${listing.title}">Beautiful Listing</td>
           </tr>
+          <tr th:if="${listing.subtitle != null and !listing.subtitle.isBlank()}">
+            <th>Subtitle:</th>
+            <td th:text="${listing.subtitle}">-</td>
+          </tr>
+          <tr th:if="${listing.description != null and !listing.description.isBlank()}">
+            <th>Description:</th>
+            <td th:text="${listing.description}" style="white-space: pre-wrap; font-size: 13px;">-</td>
+          </tr>
           <tr>
             <th>Address:</th>
             <td th:text="${listing.address}">Athens</td>
@@ -113,6 +121,10 @@
           <tr>
             <th>Price:</th>
             <td th:text="${listing.price} + ' €'">950 €</td>
+          </tr>
+          <tr th:if="${listing.pricePerM2 != null}">
+            <th>Price/m²:</th>
+            <td th:text="${listing.pricePerM2} + ' €/m²'">500 €/m²</td>
           </tr>
           <tr>
             <th>Property Type:</th>
