@@ -84,6 +84,8 @@
     <div class="email-body">
       <p>Dear <strong th:text="${username}">User</strong>,</p>
       <p>Your profile information has been successfully updated on the Dynamic Rent Adjustment System.</p>
+      <p th:if="${usernameChanged}">Your username has been changed from <strong th:text="${oldUsername}">old</strong> to <strong th:text="${newUsername}">new</strong>.</p>
+      <p th:if="${emailChanged}">Your email address has been changed from <strong th:text="${oldEmail}">old</strong> to <strong th:text="${newEmail}">new</strong>.</p>
       <p>If you did not make this change, please contact our support team immediately to secure your account.</p>
       <a th:href="${publicUrl} + '/profile'" class="btn">Review Your Profile</a>
     </div>
