@@ -3,6 +3,7 @@ package gr.hua.dit.dras.services.domain;
 /* imports */
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.enums.RentalStatus;
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import gr.hua.dit.dras.repositories.TenantRepository;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import gr.hua.dit.dras.repositories.ListingApplicationRepository;
@@ -111,9 +112,10 @@ public class TenantService {
         }
 
         Tenant tenant = new Tenant();
-        tenant.setFirstName(firstName);
-        tenant.setLastName(lastName);
-        tenant.setPhoneNumber(phoneNumber);
+        Owner owner = user.getOwner();
+        tenant.setFirstName(ProfileValidation.isBlank(firstName) && owner != null ? owner.getFirstName() : firstName);
+        tenant.setLastName(ProfileValidation.isBlank(lastName) && owner != null ? owner.getLastName() : lastName);
+        tenant.setPhoneNumber(ProfileValidation.isBlank(phoneNumber) && owner != null ? owner.getPhoneNumber() : phoneNumber);
         tenant.setRentalStatus(RentalStatus.APPLIED);
         tenant.setUser(user); // associates tenant with the user
 

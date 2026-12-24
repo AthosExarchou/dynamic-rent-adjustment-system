@@ -3,6 +3,7 @@ package gr.hua.dit.dras.controllers.owner;
 import gr.hua.dit.dras.dto.OwnerCreateRequest;
 import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.Owner;
+import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
@@ -22,6 +23,7 @@ import org.springframework.validation.BindingResult;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -138,11 +140,111 @@ class OwnerControllerTest {
         BindingResult bindingResult = mock(BindingResult.class);
         when(bindingResult.hasErrors()).thenReturn(true);
         when(bindingResult.getAllErrors()).thenReturn(Collections.emptyList());
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+        when(userService.getCurrentUserId()).thenReturn(1);
+        when(userService.getUser(1)).thenReturn(testUser);
 
         ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         verifyNoInteractions(ownerService);
+    }
+
+    @Test
+    @DisplayName("Should reject owner creation when userId is missing")
+    void shouldRejectOwnerCreationWhenUserIdMissing() {
+        OwnerCreateRequest request = new OwnerCreateRequest();
+
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(Collections.emptyList());
+
+        ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(userService, ownerService);
+    }
+
+    @Test
+    @DisplayName("Should reuse tenant details when owner fields are missing")
+    void shouldReuseTenantDetailsWhenOwnerFieldsMissing() {
+        OwnerCreateRequest request = new OwnerCreateRequest();
+        request.setUserId(1);
+
+        Tenant tenant = new Tenant("Jane", "Doe", "0987654321");
+        testUser.setTenant(tenant);
+
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+        when(userService.getCurrentUserId()).thenReturn(1);
+        when(userService.getUser(1)).thenReturn(testUser);
+
+        ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(ownerService).createOwnerForUser(1, null, null, null);
+    }
+
+    @Test
+    @DisplayName("Should return bad request when user for missing fields does not exist")
+    void shouldReturnBadRequestWhenTargetUserNotFound() {
+        OwnerCreateRequest request = new OwnerCreateRequest();
+        request.setUserId(999);
+
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(Collections.emptyList());
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+        when(userService.getCurrentUserId()).thenReturn(999);
+        when(userService.getUser(999)).thenThrow(new NoSuchElementException("not found"));
+
+        ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(ownerService);
+    }
+
+    @Test
+    @DisplayName("Should trim owner profile fields before saving")
+    void shouldTrimOwnerProfileFields() {
+        OwnerCreateRequest request = new OwnerCreateRequest();
+        request.setUserId(1);
+        request.setFirstName(" John ");
+        request.setLastName(" Doe ");
+        request.setPhoneNumber(" 1234567890 ");
+
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+        when(userService.getCurrentUserId()).thenReturn(1);
+
+        ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(ownerService).createOwnerForUser(1, "John", "Doe", "1234567890");
+    }
+
+    @Test
+    @DisplayName("Should reject malformed phone even when tenant profile exists")
+    void shouldRejectMalformedPhoneWhenTenantProfileExists() {
+        OwnerCreateRequest request = new OwnerCreateRequest();
+        request.setUserId(1);
+        request.setFirstName("John");
+        request.setLastName("Doe");
+        request.setPhoneNumber("bad");
+
+        BindingResult bindingResult = mock(BindingResult.class);
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(Collections.emptyList());
+        when(userService.currentUserHasRole("ADMIN")).thenReturn(false);
+        when(userService.getCurrentUserId()).thenReturn(1);
+
+        ResponseEntity<?> response = ownerController.createOwner(request, bindingResult);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(ownerService);
+        verify(userService, never()).getUser(anyInt());
     }
 
     @Test

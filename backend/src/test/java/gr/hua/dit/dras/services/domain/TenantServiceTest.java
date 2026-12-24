@@ -121,6 +121,50 @@ public class TenantServiceTest {
     }
 
     @Test
+    void createTenantForUser_blankFieldsReuseOwnerDetails() {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1);
+        user.setRoles(new HashSet<>());
+        user.setOwner(new Owner("Jane", "Doe", "0987654321", false));
+
+        Role role = new Role();
+        role.setName("TENANT");
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(tenantRepository.findByUserId(1)).thenReturn(Optional.empty());
+        when(roleRepository.findByName("TENANT")).thenReturn(Optional.of(role));
+        when(tenantRepository.save(any(Tenant.class))).thenAnswer(i -> i.getArgument(0));
+
+        Tenant result = tenantService.createTenantForUser(1, null, " ", "");
+
+        assertThat(result.getFirstName()).isEqualTo("Jane");
+        assertThat(result.getLastName()).isEqualTo("Doe");
+        assertThat(result.getPhoneNumber()).isEqualTo("0987654321");
+    }
+
+    @Test
+    void createTenantForUser_explicitFieldsOverrideOwnerDetails() {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1);
+        user.setRoles(new HashSet<>());
+        user.setOwner(new Owner("Jane", "Doe", "0987654321", false));
+
+        Role role = new Role();
+        role.setName("TENANT");
+
+        when(userService.getUser(1)).thenReturn(user);
+        when(tenantRepository.findByUserId(1)).thenReturn(Optional.empty());
+        when(roleRepository.findByName("TENANT")).thenReturn(Optional.of(role));
+        when(tenantRepository.save(any(Tenant.class))).thenAnswer(i -> i.getArgument(0));
+
+        Tenant result = tenantService.createTenantForUser(1, "John", "Smith", "1234567890");
+
+        assertThat(result.getFirstName()).isEqualTo("John");
+        assertThat(result.getLastName()).isEqualTo("Smith");
+        assertThat(result.getPhoneNumber()).isEqualTo("1234567890");
+    }
+
+    @Test
     void submitApplication_shouldApplyToListing() {
         Tenant tenant = new Tenant();
         ReflectionTestUtils.setField(tenant, "id", 1);

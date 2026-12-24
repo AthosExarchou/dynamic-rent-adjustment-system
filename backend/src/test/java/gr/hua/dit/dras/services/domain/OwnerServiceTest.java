@@ -4,6 +4,7 @@ package gr.hua.dit.dras.services.domain;
 import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.Role;
+import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import gr.hua.dit.dras.repositories.OwnerRepository;
@@ -110,6 +111,40 @@ class OwnerServiceTest {
         assertThat(testUser.getRoles()).contains(ownerRole);
         verify(ownerRepository).save(any(Owner.class));
         verify(userService).updateUser(testUser);
+    }
+
+    @Test
+    @DisplayName("Should reuse tenant details when owner fields are blank")
+    void shouldReuseTenantDetailsForBlankOwnerFields() {
+        Tenant tenant = new Tenant("Jane", "Doe", "0987654321");
+        testUser.setTenant(tenant);
+        when(userService.getUser(1)).thenReturn(testUser);
+        when(ownerRepository.findByUserId(1)).thenReturn(Optional.empty());
+        when(ownerRepository.save(any(Owner.class))).thenAnswer(i -> i.getArgument(0));
+        when(roleRepository.findByName("OWNER")).thenReturn(Optional.of(ownerRole));
+
+        Owner savedOwner = ownerService.createOwnerForUser(1, null, " ", "");
+
+        assertThat(savedOwner.getFirstName()).isEqualTo("Jane");
+        assertThat(savedOwner.getLastName()).isEqualTo("Doe");
+        assertThat(savedOwner.getPhoneNumber()).isEqualTo("0987654321");
+    }
+
+    @Test
+    @DisplayName("Should keep explicit owner fields instead of tenant details")
+    void shouldKeepExplicitOwnerFieldsWhenProvided() {
+        Tenant tenant = new Tenant("Jane", "Doe", "0987654321");
+        testUser.setTenant(tenant);
+        when(userService.getUser(1)).thenReturn(testUser);
+        when(ownerRepository.findByUserId(1)).thenReturn(Optional.empty());
+        when(ownerRepository.save(any(Owner.class))).thenAnswer(i -> i.getArgument(0));
+        when(roleRepository.findByName("OWNER")).thenReturn(Optional.of(ownerRole));
+
+        Owner savedOwner = ownerService.createOwnerForUser(1, "John", "Smith", "1234567890");
+
+        assertThat(savedOwner.getFirstName()).isEqualTo("John");
+        assertThat(savedOwner.getLastName()).isEqualTo("Smith");
+        assertThat(savedOwner.getPhoneNumber()).isEqualTo("1234567890");
     }
 
     @Test

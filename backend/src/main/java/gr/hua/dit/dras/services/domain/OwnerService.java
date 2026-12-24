@@ -4,7 +4,9 @@ package gr.hua.dit.dras.services.domain;
 import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.Role;
+import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import gr.hua.dit.dras.repositories.OwnerRepository;
 import gr.hua.dit.dras.repositories.RoleRepository;
@@ -80,9 +82,10 @@ public class OwnerService {
         });
 
         Owner owner = new Owner();
-        owner.setFirstName(firstName);
-        owner.setLastName(lastName);
-        owner.setPhoneNumber(phoneNumber);
+        Tenant tenant = user.getTenant();
+        owner.setFirstName(ProfileValidation.isBlank(firstName) && tenant != null ? tenant.getFirstName() : firstName);
+        owner.setLastName(ProfileValidation.isBlank(lastName) && tenant != null ? tenant.getLastName() : lastName);
+        owner.setPhoneNumber(ProfileValidation.isBlank(phoneNumber) && tenant != null ? tenant.getPhoneNumber() : phoneNumber);
         owner.setUser(user); // associates owner with the user
 
         Owner savedOwner = ownerRepository.save(owner);

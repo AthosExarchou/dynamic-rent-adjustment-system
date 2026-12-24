@@ -3,7 +3,10 @@ package gr.hua.dit.dras.controllers.owner;
 /* imports */
 import gr.hua.dit.dras.dto.OwnerCreateRequest;
 import gr.hua.dit.dras.entities.Owner;
+import gr.hua.dit.dras.entities.Tenant;
+import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.enums.ListingStatus;
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import gr.hua.dit.dras.services.application.ListingApplicationService;
 import gr.hua.dit.dras.services.domain.*;
 import jakarta.validation.Valid;
@@ -14,6 +17,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
 @RestController
@@ -40,34 +44,64 @@ public class OwnerController {
             @Valid @RequestBody OwnerCreateRequest request,
             BindingResult bindingResult
     ) {
-        if (bindingResult.hasErrors()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Validation failed",
-                    "details", bindingResult.getAllErrors()
-                            .stream()
-                            .map(e -> e.getDefaultMessage())
-                            .toList()
-            ));
+        boolean hasErrors = bindingResult.hasErrors();
+        if (request.getUserId() == null) {
+            return validationFailed(bindingResult);
         }
 
-        Integer userId;
+        String firstName = ProfileValidation.trim(request.getFirstName());
+        String lastName = ProfileValidation.trim(request.getLastName());
+        String phoneNumber = ProfileValidation.trim(request.getPhoneNumber());
 
         // Regular USERs are always forced to use their own ID to prevent IDOR
         boolean isAdmin = userService.currentUserHasRole("ADMIN");
-        if (isAdmin && request.getUserId() != null) {
-            userId = request.getUserId();
-        } else {
-            userId = userService.getCurrentUserId();
+        Integer userId = isAdmin ? request.getUserId() : userService.getCurrentUserId();
+
+        if (hasErrors) {
+            if (!ProfileValidation.isValidNameOrBlank(firstName)
+                    || !ProfileValidation.isValidNameOrBlank(lastName)
+                    || !ProfileValidation.isValidPhoneOrBlank(phoneNumber)) {
+                return validationFailed(bindingResult);
+            }
+
+            boolean missingFields = ProfileValidation.isBlank(firstName)
+                    || ProfileValidation.isBlank(lastName)
+                    || ProfileValidation.isBlank(phoneNumber);
+            if (!missingFields) {
+                return validationFailed(bindingResult);
+            }
+
+            /* An existing tenant profile can supply missing owner profile details */
+            User targetUser;
+            try {
+                targetUser = userService.getUser(userId);
+            } catch (NoSuchElementException e) {
+                return validationFailed(bindingResult);
+            }
+            Tenant tenant = targetUser.getTenant();
+            if (tenant == null) {
+                return validationFailed(bindingResult);
+            }
         }
 
         ownerService.createOwnerForUser(
                 userId,
-                request.getFirstName(),
-                request.getLastName(),
-                request.getPhoneNumber()
+                firstName,
+                lastName,
+                phoneNumber
         );
 
         return ResponseEntity.ok().build();
+    }
+
+    private ResponseEntity<?> validationFailed(BindingResult bindingResult) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "error", "Validation failed",
+                "details", bindingResult.getAllErrors()
+                        .stream()
+                        .map(e -> e.getDefaultMessage())
+                        .toList()
+        ));
     }
 
     @GetMapping("/{id}/listings")

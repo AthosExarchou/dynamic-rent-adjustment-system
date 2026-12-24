@@ -2,6 +2,7 @@ package gr.hua.dit.dras.controllers.tenant;
 
 import gr.hua.dit.dras.dto.TenantCreateRequest;
 import gr.hua.dit.dras.entities.Listing;
+import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.services.domain.ListingService;
@@ -21,6 +22,7 @@ import org.springframework.validation.ObjectError;
 
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.HashMap;
 
@@ -111,6 +113,84 @@ public class TenantControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(tenantService, never()).submitApplication(anyInt(), anyString());
+    }
+
+    @Test
+    void rentListing_OwnerWithNotesExceeding500Chars_DoesNotCreateTenantProfile() {
+        currentUser.setOwner(new Owner("John", "Doe", "1234567890", false));
+
+        when(userService.getCurrentUserId()).thenReturn(currentUser.getId());
+        when(userService.getUser(currentUser.getId())).thenReturn(currentUser);
+        when(listingService.getListing(listing.getId())).thenReturn(listing);
+        when(tenantService.isUserTenant()).thenReturn(false);
+
+        Map<String, String> payload = new HashMap<>();
+        payload.put("notes", "a".repeat(501));
+
+        ResponseEntity<?> response = tenantController.rentListing(listing.getId(), payload);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(tenantService, never()).createTenantForCurrentUser(any(), any(), any());
+        verify(tenantService, never()).submitApplication(anyInt());
+        verify(tenantService, never()).submitApplication(anyInt(), anyString());
+    }
+
+    @Test
+    void rentListing_OwnerProfile_ReusesProfileWithoutProfileFields() {
+        currentUser.setOwner(new Owner("John", "Doe", "1234567890", false));
+
+        when(userService.getCurrentUserId()).thenReturn(currentUser.getId());
+        when(userService.getUser(currentUser.getId())).thenReturn(currentUser);
+        when(listingService.getListing(listing.getId())).thenReturn(listing);
+        when(tenantService.isUserTenant()).thenReturn(false);
+
+        ResponseEntity<?> response = tenantController.rentListing(listing.getId(), new HashMap<>());
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(tenantService).createTenantForCurrentUser(null, null, null);
+        verify(tenantService).submitApplication(listing.getId());
+    }
+
+    @Test
+    void rentListing_OwnerWithExplicitProfileFields_TrimsValues() {
+        currentUser.setOwner(new Owner("John", "Doe", "1234567890", false));
+
+        when(userService.getCurrentUserId()).thenReturn(currentUser.getId());
+        when(userService.getUser(currentUser.getId())).thenReturn(currentUser);
+        when(listingService.getListing(listing.getId())).thenReturn(listing);
+        when(tenantService.isUserTenant()).thenReturn(false);
+
+        Map<String, String> payload = new HashMap<>();
+        payload.put("firstName", " Jane ");
+        payload.put("lastName", " Doe ");
+        payload.put("phoneNumber", " 0987654321 ");
+
+        ResponseEntity<?> response = tenantController.rentListing(listing.getId(), payload);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(tenantService).createTenantForCurrentUser("Jane", "Doe", "0987654321");
+    }
+
+    @Test
+    void rentListing_OwnerWithSurroundingSpacesWithinLimits_Succeeds() {
+        currentUser.setOwner(new Owner("John", "Doe", "1234567890", false));
+
+        String longName = "a".repeat(20);
+        String longPhone = "1".repeat(25);
+        Map<String, String> payload = new HashMap<>();
+        payload.put("firstName", " " + longName + " ");
+        payload.put("lastName", " Doe ");
+        payload.put("phoneNumber", " " + longPhone + " ");
+
+        when(userService.getCurrentUserId()).thenReturn(currentUser.getId());
+        when(userService.getUser(currentUser.getId())).thenReturn(currentUser);
+        when(listingService.getListing(listing.getId())).thenReturn(listing);
+        when(tenantService.isUserTenant()).thenReturn(false);
+
+        ResponseEntity<?> response = tenantController.rentListing(listing.getId(), payload);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(tenantService).createTenantForCurrentUser(longName, "Doe", longPhone);
     }
 
     @Test
@@ -219,6 +299,89 @@ public class TenantControllerTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(tenantService, never()).createTenantForUser(anyInt(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void createTenant_MissingFieldsWithExistingOwner_ReusesOwnerDetails() {
+        TenantCreateRequest request = new TenantCreateRequest();
+        request.setUserId(2);
+
+        User targetUser = new User();
+        targetUser.setOwner(new Owner("Jane", "Doe", "0987654321", false));
+
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(userService.getUser(2)).thenReturn(targetUser);
+        when(tenantService.createTenantForUser(2, null, null, null)).thenReturn(new Tenant());
+
+        ResponseEntity<?> response = tenantController.createTenant(request, bindingResult);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(tenantService).createTenantForUser(2, null, null, null);
+    }
+
+    @Test
+    void createTenant_MissingFieldsWithoutOwner_ReturnsBadRequest() {
+        TenantCreateRequest request = new TenantCreateRequest();
+        request.setUserId(2);
+
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(List.of(new ObjectError("tenantCreateRequest", "error")));
+        when(userService.getUser(2)).thenReturn(new User());
+
+        ResponseEntity<?> response = tenantController.createTenant(request, bindingResult);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(tenantService, never()).createTenantForUser(anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void createTenant_MissingFieldsNonexistentUser_ReturnsBadRequest() {
+        TenantCreateRequest request = new TenantCreateRequest();
+        request.setUserId(999);
+
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(List.of(new ObjectError("tenantCreateRequest", "error")));
+        when(userService.getUser(999)).thenThrow(new NoSuchElementException("not found"));
+
+        ResponseEntity<?> response = tenantController.createTenant(request, bindingResult);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(tenantService, never()).createTenantForUser(anyInt(), any(), any(), any());
+    }
+
+    @Test
+    void createTenant_TrimsValues() {
+        TenantCreateRequest request = new TenantCreateRequest();
+        request.setUserId(2);
+        request.setFirstName(" Jane ");
+        request.setLastName(" Doe ");
+        request.setPhoneNumber(" 0987654321 ");
+
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(tenantService.createTenantForUser(2, "Jane", "Doe", "0987654321")).thenReturn(new Tenant());
+
+        ResponseEntity<?> response = tenantController.createTenant(request, bindingResult);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        verify(tenantService).createTenantForUser(2, "Jane", "Doe", "0987654321");
+    }
+
+    @Test
+    void createTenant_MalformedPhoneWithExistingOwner_ReturnsBadRequest() {
+        TenantCreateRequest request = new TenantCreateRequest();
+        request.setUserId(2);
+        request.setFirstName("Jane");
+        request.setLastName("Doe");
+        request.setPhoneNumber("bad");
+
+        when(bindingResult.hasErrors()).thenReturn(true);
+        when(bindingResult.getAllErrors()).thenReturn(List.of(new ObjectError("tenantCreateRequest", "error")));
+
+        ResponseEntity<?> response = tenantController.createTenant(request, bindingResult);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        verify(tenantService, never()).createTenantForUser(anyInt(), any(), any(), any());
+        verify(userService, never()).getUser(anyInt());
     }
 
     @Test
