@@ -134,6 +134,9 @@ public class ListingService {
         /* Unassign owner */
         Owner owner = listing.getOwner();
         if (owner != null) {
+            if (owner.getListings() != null) {
+                owner.getListings().remove(listing);
+            }
             ownerService.unassignOwnerFromListing(listingId);
         }
 

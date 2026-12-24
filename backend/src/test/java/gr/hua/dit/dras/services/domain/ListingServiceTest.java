@@ -22,8 +22,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
 import gr.hua.dit.dras.model.enums.PropertyType;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,9 +40,6 @@ import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import org.junit.jupiter.api.DisplayName;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.Set;
-import java.util.HashSet;
 
 @ExtendWith(MockitoExtension.class)
 public class ListingServiceTest {
@@ -128,6 +128,7 @@ public class ListingServiceTest {
 
         Owner owner = new Owner();
         ReflectionTestUtils.setField(owner, "id", 20);
+        owner.setListings(new ArrayList<>(List.of(listing)));
         listing.setOwner(owner);
 
         when(listingRepository.findById(1)).thenReturn(Optional.of(listing));
@@ -137,6 +138,7 @@ public class ListingServiceTest {
         verify(tenantService).unassignTenantFromListing(1, 10);
         verify(ownerService).unassignOwnerFromListing(1);
         verify(listingRepository).delete(listing);
+        assertThat(owner.getListings()).doesNotContain(listing);
     }
 
     @Test
