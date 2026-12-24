@@ -38,6 +38,8 @@ export default function TenantForm() {
   };
 
   const isTenant = roles.includes('TENANT');
+  const hasOwnerProfile = Boolean(user?.hasOwnerProfile);
+  const hasExistingProfile = isTenant || hasOwnerProfile;
   const tenantAccessRevoked = isRoleAccessRevoked(user, roles, 'TENANT');
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export default function TenantForm() {
     };
 
     const payload = {};
-    if (!isTenant) {
+    if (!hasExistingProfile) {
       payload.firstName = formData.firstName;
       payload.lastName = formData.lastName;
       payload.phoneNumber = formData.phoneNumber;
@@ -213,7 +215,7 @@ export default function TenantForm() {
           ) : null}
 
           <form onSubmit={handleSubmit} className={styles.form}>
-            {!isTenant ? (
+            {!hasExistingProfile ? (
               <>
                 <div className={styles.sectionNotice}>
                   <p>
@@ -277,7 +279,7 @@ export default function TenantForm() {
                 <div className={styles.iconCircle}>
                   <UserCheck size={32} color="#10b981" />
                 </div>
-                <h4>Active Tenant Profile Found</h4>
+                <h4>{isTenant ? 'Active Tenant Profile Found' : 'Existing Profile Found'}</h4>
                 <p>We will use your existing profile details to submit this rental application.</p>
               </div>
             )}

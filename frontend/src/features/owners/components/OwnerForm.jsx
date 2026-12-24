@@ -16,12 +16,31 @@ export default function OwnerForm() {
   const [formData, setFormData] = useState({ firstName: '', lastName: '', phoneNumber: '' });
   const [loading, setLoading] = useState(false);
   const ownerAccessRevoked = isRoleAccessRevoked(user, roles, 'OWNER');
+  const hasTenantProfile = Boolean(user?.hasTenantProfile);
 
   React.useEffect(() => {
     if (roles?.includes('OWNER')) {
       navigate('/listings/new', { replace: true });
     }
   }, [roles, navigate]);
+
+  const handleUseExistingProfile = async () => {
+    setLoading(true);
+    try {
+      await apiClient('/owner/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: { userId: user?.id }
+      });
+      await refreshUser();
+      toast.success('Owner profile created using your existing profile details!');
+      navigate('/listings/new', { replace: true });
+    } catch (err) {
+      toast.error(err.message || 'Failed to create owner profile. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -64,6 +83,28 @@ export default function OwnerForm() {
               <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Owner Access Revoked</strong>
               <span>Your OWNER role was removed by an administrator. Contact an administrator to restore it.</span>
             </div>
+          ) : hasTenantProfile ? (
+            <>
+              <div className={styles.sectionNotice}>
+                <p>An existing profile was found on your account. We will use its contact details to create your Owner profile.</p>
+              </div>
+              <div className={styles.formActions}>
+                <button
+                  type="button"
+                  onClick={handleUseExistingProfile}
+                  disabled={loading}
+                  className={`${styles.btn} ${styles.btnSuccess}`}
+                >
+                  {loading ? (
+                    'Submitting...'
+                  ) : (
+                    <>
+                      <CheckCircle size={20} /> Continue as Owner <ChevronRight size={18} />
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
           ) : (
           <>
           <div className={styles.sectionNotice}>
