@@ -8,6 +8,7 @@ import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.Tenant;
+import gr.hua.dit.dras.model.validation.EmailNormalizer;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.repositories.RoleRepository;
 import gr.hua.dit.dras.services.application.UserApplicationService;
@@ -16,6 +17,7 @@ import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
 import gr.hua.dit.dras.services.domain.UserService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.beans.PropertyEditorSupport;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +25,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -56,6 +59,16 @@ public class UserController {
         this.sessionRegistry = sessionRegistry;
     }
 
+    @InitBinder
+    public void normalizeEmailBeforeValidation(WebDataBinder binder) {
+        binder.registerCustomEditor(String.class, "email", new PropertyEditorSupport() {
+            @Override
+            public void setAsText(String text) {
+                setValue(EmailNormalizer.normalize(text));
+            }
+        });
+    }
+
     @PostMapping("/saveUser")
     @ResponseBody
     public ResponseEntity<?> saveUser(
@@ -67,6 +80,8 @@ public class UserController {
                     java.util.Map.of("error", "Validation failed", "details", bindingResult.getAllErrors().stream().map(e -> e.getDefaultMessage()).toList())
             );
         }
+
+        user.setEmail(EmailNormalizer.normalize(user.getEmail()));
 
         if (userRepository.findByUsername(user.getUsername()).isPresent()
                 || userRepository.findByEmail(user.getEmail()).isPresent()) {

@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import gr.hua.dit.dras.dto.AccountDeletionRequest;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.model.validation.EmailNormalizer;
 import gr.hua.dit.dras.services.domain.UserService;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
 import gr.hua.dit.dras.services.infrastructure.SessionInvalidator;
@@ -249,8 +250,9 @@ public class UserApplicationService {
             /* Check for changes */
             oldUsername = targetUser.getUsername();
             oldEmail = targetUser.getEmail();
+            String normalizedEmail = EmailNormalizer.normalize(request.getEmail());
             usernameChanged = !oldUsername.equals(request.getUsername());
-            emailChanged = !oldEmail.equals(request.getEmail());
+            emailChanged = !oldEmail.equals(normalizedEmail);
 
             if (!usernameChanged && !emailChanged) {
                 log.info("SECURITY_AUDIT | event=PROFILE_EDIT | result=NO_CHANGES | actorId={} | targetId={}",
@@ -260,7 +262,7 @@ public class UserApplicationService {
 
             /* Update Domain Entity */
             targetUser.setUsername(request.getUsername());
-            targetUser.setEmail(request.getEmail());
+            targetUser.setEmail(normalizedEmail);
             userService.updateUser(targetUser);
 
             log.info("SECURITY_AUDIT | event=PROFILE_EDIT | result=SUCCESS | actorId={} " +
