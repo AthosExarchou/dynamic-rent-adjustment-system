@@ -80,6 +80,21 @@ public class UserControllerTest {
     }
 
     @Test
+    void saveUser_NormalizesEmail() {
+        user.setEmail("  Test@Example.COM  ");
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.empty());
+        when(bindingResult.hasErrors()).thenReturn(false);
+        when(userService.saveUser(user)).thenReturn(1);
+
+        ResponseEntity<?> response = userController.saveUser(user, bindingResult);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("test@example.com", user.getEmail());
+        verify(emailService).sendWelcomeEmail("test@example.com", user);
+    }
+
+    @Test
     void saveUser_EmailAlreadyExists() {
         when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.empty());
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(new User()));

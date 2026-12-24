@@ -90,6 +90,19 @@ class UserServiceTest {
     }
 
     @Test
+    @DisplayName("Should normalize email when saving user")
+    void shouldNormalizeEmailWhenSavingUser() {
+        testUser.setEmail("  Test@TEST.com  ");
+        when(passwordEncoder.encode("rawpassword")).thenReturn("encoded");
+        when(roleRepository.findByName("USER")).thenReturn(Optional.of(userRole));
+        when(userRepository.save(any(User.class))).thenReturn(testUser);
+
+        userService.saveUser(testUser);
+
+        assertThat(testUser.getEmail()).isEqualTo("test@test.com");
+    }
+
+    @Test
     @DisplayName("Should fail save when default USER role is missing")
     void shouldThrowWhenDefaultUserRoleMissingOnSave() {
         when(passwordEncoder.encode("rawpassword")).thenReturn("encoded");
@@ -127,6 +140,17 @@ class UserServiceTest {
         assertThat(userDetails.getPassword()).isEqualTo("rawpassword");
         assertThat(userDetails.getAuthorities()).hasSize(1);
         assertThat(userDetails.getAuthorities().iterator().next().getAuthority()).isEqualTo("USER");
+    }
+
+    @Test
+    @DisplayName("Should normalize email when loading UserDetails")
+    void shouldNormalizeEmailWhenLoadingUserByUsername() {
+        when(userRepository.findByEmail("test@test.com")).thenReturn(Optional.of(testUser));
+
+        UserDetails userDetails = userService.loadUserByUsername("  Test@TEST.com  ");
+
+        assertThat(userDetails).isNotNull();
+        assertThat(userDetails.getUsername()).isEqualTo("test@test.com");
     }
 
     @Test

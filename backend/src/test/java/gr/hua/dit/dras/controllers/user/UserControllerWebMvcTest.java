@@ -12,6 +12,7 @@ import gr.hua.dit.dras.services.infrastructure.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -29,8 +30,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -186,6 +189,26 @@ class UserControllerWebMvcTest {
     }
 
     @Test
+    @DisplayName("saveUser trims and lowercases email before Bean Validation")
+    void saveUser_EmailWithWhitespaceAndCase_IsNormalizedBeforeValidation() throws Exception {
+        when(userRepository.findByUsername("newUser")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
+        when(userService.saveUser(any(User.class))).thenReturn(101);
+
+        mockMvc.perform(post("/saveUser")
+                        .with(csrf())
+                        .param("username", "newUser")
+                        .param("email", "  New@Example.COM  ")
+                        .param("password", "ValidPass123!@#"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
+        verify(userService).saveUser(userCaptor.capture());
+        assertEquals("new@example.com", userCaptor.getValue().getEmail());
+        verify(emailService).sendWelcomeEmail(eq("new@example.com"), any(User.class));
+    }
+
+    @Test
     @DisplayName("showUser self access returns 200 OK and UserDTO")
     @WithMockUser(username = "self@test.com", authorities = "USER")
     void showUser_Self_ReturnsUserDto() throws Exception {
@@ -245,6 +268,26 @@ class UserControllerWebMvcTest {
                 .andExpect(status().isOk());
 
         verify(userApplicationService).editUser(any(), any());
+    }
+
+    @Test
+    @DisplayName("editUser trims and lowercases email before Bean Validation")
+    @WithMockUser(username = "self@test.com", authorities = "USER")
+    void editUser_EmailWithWhitespaceAndCase_IsNormalizedBeforeValidation() throws Exception {
+        when(userService.getCurrentUserId()).thenReturn(7);
+        when(userService.isUsernameTaken("updatedName", 7)).thenReturn(false);
+        when(userService.isEmailTaken("updated@test.com", 7)).thenReturn(false);
+
+        mockMvc.perform(post("/user/7")
+                        .with(csrf())
+                        .param("username", "updatedName")
+                        .param("email", "  Updated@Test.COM  "))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<gr.hua.dit.dras.dto.UserEditRequest> requestCaptor =
+                ArgumentCaptor.forClass(gr.hua.dit.dras.dto.UserEditRequest.class);
+        verify(userApplicationService).editUser(eq(7), requestCaptor.capture());
+        assertEquals("updated@test.com", requestCaptor.getValue().getEmail());
     }
 
     @Test

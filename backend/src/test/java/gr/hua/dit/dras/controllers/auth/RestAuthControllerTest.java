@@ -14,6 +14,7 @@ import gr.hua.dit.dras.services.infrastructure.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -133,6 +134,37 @@ class RestAuthControllerTest {
                 .andExpect(jsonPath("$.email").value("john@example.com"));
 
         verify(userRepository).updateLastLogin(eq(10), any(LocalDateTime.class));
+    }
+
+    @Test
+    @DisplayName("Login trims and lowercases email before authentication")
+    void login_NormalizesEmailBeforeAuthentication() throws Exception {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 10);
+        user.setUsername("john_doe");
+        user.setEmail("john@example.com");
+        user.setRoles(Set.of(new Role("USER")));
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "john@example.com", "password123", Collections.emptyList());
+        ArgumentCaptor<UsernamePasswordAuthenticationToken> captor =
+                ArgumentCaptor.forClass(UsernamePasswordAuthenticationToken.class);
+        when(authenticationManager.authenticate(captor.capture())).thenReturn(auth);
+        when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(user));
+
+        String loginJson = """
+                {
+                    "email": "  John@Example.COM  ",
+                    "password": "password123"
+                }
+                """;
+
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson))
+                .andExpect(status().isOk());
+
+        assertEquals("john@example.com", captor.getValue().getPrincipal());
     }
 
     @Test
