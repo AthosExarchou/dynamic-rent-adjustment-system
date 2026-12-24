@@ -6,6 +6,7 @@ import gr.hua.dit.dras.dto.ListingFilterDTO;
 import gr.hua.dit.dras.entities.*;
 import gr.hua.dit.dras.model.AccountAccess;
 import gr.hua.dit.dras.model.enums.ListingStatus;
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import gr.hua.dit.dras.repositories.*;
 import gr.hua.dit.dras.services.domain.ImageStorageService;
 import gr.hua.dit.dras.services.domain.ListingImagePolicy;
@@ -131,7 +132,7 @@ public class ListingApplicationService {
                         "First name, last name, and phone number are required for new owner.");
             }
 
-            if (!phoneNumber.matches("^\\+?[0-9. ()-]{7,25}$")) {
+            if (!ProfileValidation.isValidPhoneOrBlank(phoneNumber)) {
                 throw new IllegalStateException("Invalid phone number format.");
             }
 

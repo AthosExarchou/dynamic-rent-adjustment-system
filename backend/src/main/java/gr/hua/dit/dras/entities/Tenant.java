@@ -2,6 +2,7 @@ package gr.hua.dit.dras.entities;
 
 /* imports */
 import gr.hua.dit.dras.model.enums.RentalStatus;
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -25,17 +26,17 @@ public class Tenant {
 
     @Column
     @NotBlank
-    @Size(max = 20)
+    @Size(max = ProfileValidation.NAME_MAX_LENGTH)
     private String firstName;
 
     @Column
     @NotBlank
-    @Size(max = 20)
+    @Size(max = ProfileValidation.NAME_MAX_LENGTH)
     private String lastName;
 
     @Column(nullable = false, unique = true)
     @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^\\+?[0-9. ()-]{7,25}$", message = "Invalid phone number format")
+    @Pattern(regexp = ProfileValidation.PHONE_NUMBER_PATTERN, message = "Invalid phone number format")
     private String phoneNumber;
 
     @Enumerated(EnumType.STRING)

@@ -1,6 +1,7 @@
 package gr.hua.dit.dras.dto;
 
 /* imports */
+import gr.hua.dit.dras.model.validation.ProfileValidation;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -12,16 +13,16 @@ public class TenantCreateRequest {
     private Integer userId;
 
     @NotBlank(message = "First name is required")
-    @Size(max = 20, message = "First name cannot exceed 20 characters")
+    @Size(max = ProfileValidation.NAME_MAX_LENGTH, message = "First name cannot exceed 20 characters")
     private String firstName;
 
     @NotBlank(message = "Last name is required")
-    @Size(max = 20, message = "Last name cannot exceed 20 characters")
+    @Size(max = ProfileValidation.NAME_MAX_LENGTH, message = "Last name cannot exceed 20 characters")
     private String lastName;
 
     @NotBlank(message = "Phone number is required")
     @Pattern(
-            regexp = "^\\+?[0-9. ()-]{7,25}$",
+            regexp = ProfileValidation.PHONE_NUMBER_PATTERN,
             message = "Invalid phone number format"
     )
     private String phoneNumber;
@@ -39,7 +40,7 @@ public class TenantCreateRequest {
     }
 
     public void setFirstName(String firstName) {
-        this.firstName = firstName;
+        this.firstName = ProfileValidation.trim(firstName);
     }
 
     public String getLastName() {
@@ -47,7 +48,7 @@ public class TenantCreateRequest {
     }
 
     public void setLastName(String lastName) {
-        this.lastName = lastName;
+        this.lastName = ProfileValidation.trim(lastName);
     }
 
     public String getPhoneNumber() {
@@ -55,6 +56,6 @@ public class TenantCreateRequest {
     }
 
     public void setPhoneNumber(String phoneNumber) {
-        this.phoneNumber = phoneNumber;
+        this.phoneNumber = ProfileValidation.trim(phoneNumber);
     }
 }
