@@ -252,8 +252,24 @@ public class TenantServiceTest {
         assertThat(listing.getTenant()).isNull();
         assertThat(listing.getStatus()).isEqualTo(APPROVED);
         assertThat(tenant.getRentalStatus()).isEqualTo(RentalStatus.CANCELED);
-        verify(tenantRepository).save(tenant);
-        verify(listingRepository).save(listing);
+        assertThat(tenant.getListing()).isNull();
+    }
+
+    @Test
+    void prepareTenantForDeletion_shouldRemoveTenantApplicationFromListing() {
+        Tenant tenant = new Tenant();
+        ReflectionTestUtils.setField(tenant, "id", 1);
+
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 10);
+
+        tenant.applyToListing(listing);
+
+        tenantService.prepareTenantForDeletion(tenant);
+
+        assertThat(listing.getApplications()).isEmpty();
+        assertThat(tenant.getApplications()).isEmpty();
+        verify(listingApplicationRepository).deleteByTenantId(1);
     }
 
     @Test

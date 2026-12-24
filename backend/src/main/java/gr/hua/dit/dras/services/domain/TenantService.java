@@ -250,9 +250,6 @@ public class TenantService {
         listing.setStatus(APPROVED);
         tenant.setListing(null);
         tenant.setRentalStatus(RentalStatus.CANCELED);
-
-        tenantRepository.save(tenant);
-        listingRepository.save(listing);
     }
 
     public void validateRentalApplicationRights(User user, Listing listing) {
@@ -284,11 +281,10 @@ public class TenantService {
             unassignTenantFromListing(tenant.getListing().getId(), tenant.getId());
         }
 
-        /* Clear pending applications */
+        /* Clear pending applications on both sides of the relationship */
         List<Listing> appliedListings = new ArrayList<>(tenant.getAppliedListings());
         for (Listing listing : appliedListings) {
-            listing.getApplicants().remove(tenant);
-            listingRepository.save(listing);
+            listing.removeApplicant(tenant);
         }
         if (tenant.getId() != null) {
             listingApplicationRepository.deleteByTenantId(tenant.getId());
