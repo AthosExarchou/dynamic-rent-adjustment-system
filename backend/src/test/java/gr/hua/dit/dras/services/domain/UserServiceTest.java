@@ -3,6 +3,7 @@ package gr.hua.dit.dras.services.domain;
 /* imports */
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
+import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.RoleRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +42,8 @@ class UserServiceTest {
     private UserRepository userRepository;
     @Mock
     private RoleRepository roleRepository;
+    @Mock
+    private PasswordResetTokenRepository passwordResetTokenRepository;
     @Mock
     private BCryptPasswordEncoder passwordEncoder;
     @Mock
@@ -257,6 +260,7 @@ class UserServiceTest {
 
         userService.deleteUser(1);
 
+        verify(passwordResetTokenRepository).deleteAllByUserId(1);
         verify(userRepository).delete(testUser);
     }
 
@@ -268,6 +272,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.deleteUser(999))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("User not found");
+        verify(passwordResetTokenRepository, never()).deleteAllByUserId(any());
         verify(userRepository, never()).delete(any());
     }
 
