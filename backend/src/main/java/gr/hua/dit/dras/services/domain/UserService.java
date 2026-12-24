@@ -2,6 +2,7 @@ package gr.hua.dit.dras.services.domain;
 
 /* imports */
 import gr.hua.dit.dras.entities.*;
+import gr.hua.dit.dras.model.validation.EmailNormalizer;
 import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.RoleRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
@@ -50,6 +51,7 @@ public class UserService implements UserDetailsService {
 
     @Transactional
     public Integer saveUser(User user) {
+        user.setEmail(EmailNormalizer.normalize(user.getEmail()));
         String passwd= user.getPassword();
         String encodedPassword = passwordEncoder.encode(passwd);
         user.setPassword(encodedPassword);
@@ -72,9 +74,9 @@ public class UserService implements UserDetailsService {
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = UsernameNotFoundException.class)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Optional<User> opt = userRepository.findByEmail(username);
+        Optional<User> opt = userRepository.findByEmail(EmailNormalizer.normalize(username));
 
         if(opt.isEmpty())
             throw new UsernameNotFoundException("User with name: " +username +" not found !");
@@ -196,7 +198,7 @@ public class UserService implements UserDetailsService {
 
     @Transactional(readOnly = true)
     public boolean isEmailTaken(String email, Integer excludeUserId) {
-        return userRepository.findByEmail(email)
+        return userRepository.findByEmail(EmailNormalizer.normalize(email))
                 .filter(user -> !user.getId().equals(excludeUserId))
                 .isPresent();
     }

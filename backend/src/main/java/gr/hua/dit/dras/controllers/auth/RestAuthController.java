@@ -5,6 +5,7 @@ import gr.hua.dit.dras.dto.UserDTO;
 import gr.hua.dit.dras.entities.PasswordResetToken;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.AccountAccess;
+import gr.hua.dit.dras.model.validation.EmailNormalizer;
 import gr.hua.dit.dras.repositories.PasswordResetTokenRepository;
 import gr.hua.dit.dras.repositories.UserRepository;
 import gr.hua.dit.dras.services.infrastructure.EmailService;
@@ -15,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
@@ -146,7 +148,8 @@ public class RestAuthController {
     }
 
     private String normalizeEmail(String email) {
-        return email == null ? "" : email.trim().toLowerCase();
+        String normalized = EmailNormalizer.normalize(email);
+        return normalized == null ? "" : normalized;
     }
 
     private void invalidateUserSessions(String email) {
@@ -171,9 +174,9 @@ public class RestAuthController {
 
         try {
             Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password));
+                    new UsernamePasswordAuthenticationToken(normalizedEmail, password));
 
-            User user = userRepository.findByEmail(email).orElse(null);
+            User user = userRepository.findByEmail(normalizedEmail).orElse(null);
             if (user != null && !AccountAccess.hasAccess(user)) {
                 SessionInvalidator.expireAll(sessionRegistry, user.getEmail());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -199,13 +202,14 @@ public class RestAuthController {
             if (user != null) {
                 LocalDateTime lastLogin = LocalDateTime.now();
                 userRepository.updateLastLogin(user.getId(), lastLogin);
-                user.setLastLogin(lastLogin);
                 clearRateLimit(loginFailures, loginKey);
-                return ResponseEntity.ok(new UserDTO(user));
+                UserDTO userDto = new UserDTO(user);
+                userDto.setLastLogin(lastLogin);
+                return ResponseEntity.ok(userDto);
             }
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "User not found after authentication"));
-        } catch (Exception e) {
+        } catch (AuthenticationException e) {
             recordAttempt(loginFailures, loginKey, LOGIN_WINDOW_MS);
             recordAttempt(loginFailures, ipKey, LOGIN_WINDOW_MS);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -253,7 +257,7 @@ public class RestAuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "Email is required."));
         }
 
-        String cleanEmail = email.trim();
+        String cleanEmail = normalizeEmail(email);
         String rateLimitEmailKey = normalizeEmail(email);
         String ip = clientIp(request);
 
@@ -323,7 +327,7 @@ public class RestAuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "New password and confirmation are required."));
         }
 
-        String cleanEmail = email.trim();
+        String cleanEmail = normalizeEmail(email);
         String resetKey = normalizeEmail(email);
 
         if (isRateLimited(resetFailures, resetKey, MAX_RESET_ATTEMPTS, RESET_WINDOW_MS)) {
