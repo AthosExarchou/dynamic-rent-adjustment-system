@@ -23,6 +23,8 @@ import gr.hua.dit.dras.services.domain.UserService;
 import gr.hua.dit.dras.web.exception.RestExceptionHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -238,6 +240,51 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "ADMIN")
     void approveListing_WithoutCsrf_ReturnsForbidden() throws Exception {
         mockMvc.perform(post("/listings/approve/5"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(listingApplicationService);
+    }
+
+    @Test
+    @DisplayName("POST /listings/disable/{id} by owner returns 200 OK")
+    @WithMockUser(authorities = "OWNER")
+    void disableListing_Owner_ReturnsOk() throws Exception {
+        mockMvc.perform(post("/listings/disable/5")
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        verify(listingApplicationService).disableListing(5);
+    }
+
+    @Test
+    @DisplayName("POST /listings/enable/{id} by owner returns 200 OK")
+    @WithMockUser(authorities = "OWNER")
+    void enableListing_Owner_ReturnsOk() throws Exception {
+        mockMvc.perform(post("/listings/enable/5")
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        verify(listingApplicationService).enableListing(5);
+    }
+
+    @Test
+    @DisplayName("POST /listings/toggle-status/{id} by owner returns 200 OK")
+    @WithMockUser(authorities = "OWNER")
+    void toggleListingStatus_Owner_ReturnsOk() throws Exception {
+        mockMvc.perform(post("/listings/toggle-status/5")
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        verify(listingApplicationService).toggleListingStatus(5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"disable", "enable", "toggle-status"})
+    @DisplayName("POST listing disable, enable and toggle-status by admin return 403 Forbidden")
+    @WithMockUser(authorities = "ADMIN")
+    void changeListingAvailability_Admin_ReturnsForbidden(String action) throws Exception {
+        mockMvc.perform(post("/listings/" + action + "/5")
+                        .with(csrf()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(listingApplicationService);

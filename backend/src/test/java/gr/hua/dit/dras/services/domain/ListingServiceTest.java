@@ -8,6 +8,8 @@ import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.repositories.ListingRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -696,6 +698,24 @@ public class ListingServiceTest {
 
         assertThat(listing.getStatus()).isEqualTo(ListingStatus.DISABLED);
         verify(listingRepository).save(listing);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ListingStatus.class, names = {"PENDING", "REJECTED"})
+    @DisplayName("Should not disable a listing that is not approved")
+    void shouldNotDisableUnapprovedListing(ListingStatus status) {
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", 1);
+        listing.setStatus(status);
+
+        when(listingRepository.findById(1)).thenReturn(Optional.of(listing));
+
+        assertThatThrownBy(() -> listingService.disableListing(1))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Only approved listings can be disabled");
+
+        assertThat(listing.getStatus()).isEqualTo(status);
+        verify(listingRepository, never()).save(any(Listing.class));
     }
 
     @Test

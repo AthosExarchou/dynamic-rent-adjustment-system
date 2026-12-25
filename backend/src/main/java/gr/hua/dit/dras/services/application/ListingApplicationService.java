@@ -193,6 +193,7 @@ public class ListingApplicationService {
 
         boolean wasRejected = listing.getStatus() == ListingStatus.REJECTED;
         boolean wasApproved = listing.getStatus() == ListingStatus.APPROVED;
+        boolean wasDisabled = listing.getStatus() == ListingStatus.DISABLED;
         boolean isAdmin = user.getRoles().stream().anyMatch(r -> "ADMIN".equals(r.getName()));
 
         listing.setTitle(dto.getTitle());
@@ -212,8 +213,11 @@ public class ListingApplicationService {
             listing.setImages(new ArrayList<>(imagePolicy.filterImages(dto.getImages())));
         }
 
-        /* Reset status to PENDING for admin review if an owner edits an APPROVED or REJECTED listing */
-        if (!isAdmin && (wasRejected || wasApproved)) {
+        /*
+         * Reset status to PENDING for admin review if an owner edits an APPROVED, REJECTED or DISABLED listing.
+         * Enabling a DISABLED listing publishes it directly, so its edits need review too.
+         */
+        if (!isAdmin && (wasRejected || wasApproved || wasDisabled)) {
             listing.setStatus(ListingStatus.PENDING);
             if (wasRejected) {
                 listing.setRejectionReason(null);

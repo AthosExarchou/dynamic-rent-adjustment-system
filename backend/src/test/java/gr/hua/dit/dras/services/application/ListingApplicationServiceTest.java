@@ -569,6 +569,58 @@ class ListingApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should reset DISABLED to PENDING when owner edits, without notifying admin")
+    void shouldResetDisabledToPendingWhenOwnerEdits() {
+        testListing.setStatus(ListingStatus.DISABLED);
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setTitle("Changed While Disabled");
+        dto.setDescription("Changed desc");
+        dto.setPrice(650);
+        dto.setAddress("Athens 123");
+        dto.setSizeM2(50);
+        dto.setPropertyType(PropertyType.APARTMENT);
+        dto.setRentalDuration(RentalDuration.LONG_TERM);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        when(listingService.updateListing(testListing)).thenReturn(testListing);
+
+        Listing updated = listingApplicationService.editListing(100, dto);
+
+        assertThat(updated.getStatus()).isEqualTo(ListingStatus.PENDING);
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), eq("listingResubmittedAdmin"));
+    }
+
+    @Test
+    @DisplayName("Should preserve DISABLED status when admin edits a disabled listing")
+    void shouldPreserveDisabledStatusWhenAdminEdits() {
+        testListing.setStatus(ListingStatus.DISABLED);
+
+        User adminUser = new User();
+        ReflectionTestUtils.setField(adminUser, "id", 99);
+        adminUser.setRoles(Set.of(new Role("ADMIN")));
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setTitle("Admin Typo Fix");
+        dto.setDescription("Admin updated desc");
+        dto.setPrice(650);
+        dto.setAddress("Athens 123");
+        dto.setSizeM2(50);
+        dto.setPropertyType(PropertyType.APARTMENT);
+        dto.setRentalDuration(RentalDuration.LONG_TERM);
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        when(listingService.updateListing(testListing)).thenReturn(testListing);
+
+        Listing updated = listingApplicationService.editListing(100, dto);
+
+        assertThat(updated.getStatus()).isEqualTo(ListingStatus.DISABLED);
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
+    }
+
+    @Test
     @DisplayName("Should throw AccessDeniedException when admin attempts to create listing")
     void shouldThrowWhenAdminAttemptsToCreateListing() {
         User adminUser = new User();

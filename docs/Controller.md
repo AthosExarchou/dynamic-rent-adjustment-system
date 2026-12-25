@@ -37,9 +37,9 @@ It outlines the access control rules enforced at the controller layer via Spring
 | /listings/new | POST | `@PreAuthorize("hasAuthority('USER') and !hasAuthority('ADMIN')")` |
 | /listings/edit/{id} | POST | `@PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")` |
 | /listings/delete/{id} | POST | `@Secured("OWNER")` |
-| /listings/disable/{id} | POST | `@PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")` |
-| /listings/enable/{id} | POST | `@PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")` |
-| /listings/toggle-status/{id} | POST | `@PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")` |
+| /listings/disable/{id} | POST | `@Secured("OWNER")` |
+| /listings/enable/{id} | POST | `@Secured("OWNER")` |
+| /listings/toggle-status/{id} | POST | `@Secured("OWNER")` |
 | /listings/forapproval | GET | `@Secured("ADMIN")` |
 | /listings/approve/{id} | POST | `@Secured("ADMIN")` |
 | /listings/reject/{id} | POST | `@Secured("ADMIN")` |

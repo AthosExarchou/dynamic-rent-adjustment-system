@@ -247,21 +247,21 @@ public class ListingController {
     }
 
     /* Disable / Enable listing */
-    @PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")
+    @Secured("OWNER")
     @PostMapping("/disable/{id}")
     public ResponseEntity<?> disableListing(@PathVariable Integer id) {
         listingApplicationService.disableListing(id);
         return ResponseEntity.ok(Map.of("message", "Listing disabled successfully"));
     }
 
-    @PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")
+    @Secured("OWNER")
     @PostMapping("/enable/{id}")
     public ResponseEntity<?> enableListing(@PathVariable Integer id) {
         listingApplicationService.enableListing(id);
         return ResponseEntity.ok(Map.of("message", "Listing enabled successfully"));
     }
 
-    @PreAuthorize("hasAnyAuthority('OWNER', 'ADMIN')")
+    @Secured("OWNER")
     @PostMapping("/toggle-status/{id}")
     public ResponseEntity<?> toggleListingStatus(@PathVariable Integer id) {
         listingApplicationService.toggleListingStatus(id);

@@ -546,6 +546,11 @@ public class ListingService {
     public void disableListing(Integer listingId) {
 
         Listing listing = getListing(listingId);
+
+        /* Enabling always restores APPROVED, so a listing that was never approved must not be disabled. */
+        if (!listing.isApproved()) {
+            throw new IllegalStateException("Only approved listings can be disabled");
+        }
         listing.disable();
 
         listingRepository.save(listing);

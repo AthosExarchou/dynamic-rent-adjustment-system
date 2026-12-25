@@ -24,6 +24,22 @@ const LEASE_TERM_OPTIONS = [
   { value: 'OTHER', label: 'Other' },
 ];
 
+// Statuses that an owner edit resets to PENDING, with the confirmation text for each
+const RESET_CONFIRMATIONS = {
+  APPROVED: {
+    title: 'Reset to Pending Approval?',
+    message: 'Saving changes to this approved listing will reset its status to PENDING. It will be temporarily removed from public searches while waiting for administrator re-approval. Do you want to proceed?',
+  },
+  REJECTED: {
+    title: 'Re-submit for Approval?',
+    message: 'Saving changes will reset this rejected listing to PENDING and submit it to the administrator for re-evaluation. Do you want to proceed?',
+  },
+  DISABLED: {
+    title: 'Submit for Approval?',
+    message: 'Saving changes to this disabled listing will set its status to PENDING. It will become public once an administrator approves it. Do you want to proceed?',
+  },
+};
+
 export default function ListingForm() {
   const { listingId } = useParams();
   const isEditMode = Boolean(listingId);
@@ -60,7 +76,7 @@ export default function ListingForm() {
   const backToMyListings = returnPath?.startsWith('/my-listings')
     ? returnPath
     : '/my-listings';
-  const willResetToPending = isEditMode && !isRented && !roles.includes('ADMIN') && (currentListingStatus === 'APPROVED' || currentListingStatus === 'REJECTED');
+  const willResetToPending = isEditMode && !isRented && !roles.includes('ADMIN') && Boolean(RESET_CONFIRMATIONS[currentListingStatus]);
 
   useEffect(() => {
     if (!isEditMode) return;
@@ -404,7 +420,7 @@ export default function ListingForm() {
             <AlertCircle className={styles.noticeIcon} size={22} />
             <div>
               <strong>Important Notice:</strong> This listing is currently <strong>{currentListingStatus}</strong>.
-              Saving your changes will reset its status to <strong>PENDING</strong> and remove it from public search results until an administrator reviews and approves it.
+              Saving your changes will reset its status to <strong>PENDING</strong> and {currentListingStatus === 'DISABLED' ? 'keep it hidden from' : 'remove it from'} public search results until an administrator reviews and approves it.
             </div>
           </div>
         )}
@@ -738,12 +754,8 @@ export default function ListingForm() {
 
       {showConfirmModal && (
         <ConfirmDialog
-          title={currentListingStatus === 'APPROVED' ? 'Reset to Pending Approval?' : 'Re-submit for Approval?'}
-          message={
-            currentListingStatus === 'APPROVED'
-              ? 'Saving changes to this approved listing will reset its status to PENDING. It will be temporarily removed from public searches while waiting for administrator re-approval. Do you want to proceed?'
-              : 'Saving changes will reset this rejected listing to PENDING and submit it to the administrator for re-evaluation. Do you want to proceed?'
-          }
+          title={RESET_CONFIRMATIONS[currentListingStatus]?.title}
+          message={RESET_CONFIRMATIONS[currentListingStatus]?.message}
           confirmLabel="Confirm & Save"
           variant="warning"
           onConfirm={() => {
