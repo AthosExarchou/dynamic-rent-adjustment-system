@@ -156,7 +156,25 @@
   justify-content: space-between;
 }
 
+.cardTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Line height matches the first line of the title */
+.listingId {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  line-height: 1.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .cardTitle {
+  flex: 1;
   font-size: 1.25rem;
   font-weight: 600;
   color: var(--text-primary);

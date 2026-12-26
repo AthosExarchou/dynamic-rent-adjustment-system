@@ -273,7 +273,10 @@ export default function ListingDetail() {
 
         <div className={styles.body}>
           <div className={styles.titleSection}>
-            <h1 className={styles.mainTitle}>{listing.title}</h1>
+            <div className={styles.mainTitleRow}>
+              <h1 className={styles.mainTitle}>{listing.title}</h1>
+              {canEdit && <span className={styles.listingId} title="Listing ID">ID {listing.id}</span>}
+            </div>
             {listing.subtitle && <h4 className={styles.subtitle}>{listing.subtitle}</h4>}
             <div className={styles.priceTag}>
               <Euro size={24} /> {listing.price} / month

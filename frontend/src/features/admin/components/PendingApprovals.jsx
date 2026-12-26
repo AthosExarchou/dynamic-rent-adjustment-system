@@ -269,7 +269,10 @@ export default function PendingApprovals() {
                 )}
               </div>
               <div className={styles.cardContent}>
-                <h3 className={styles.cardTitle} title={l.title}>{l.title}</h3>
+                <div className={styles.cardTop}>
+                  <h3 className={styles.cardTitle} title={l.title}>{l.title}</h3>
+                  <span className={styles.listingId} title="Listing ID">ID {l.id}</span>
+                </div>
                 <p className={styles.address} title={l.address}>
                   <MapPin size={16} className={styles.addressIcon} />
                   <span className={styles.addressText}>{l.address}</span>

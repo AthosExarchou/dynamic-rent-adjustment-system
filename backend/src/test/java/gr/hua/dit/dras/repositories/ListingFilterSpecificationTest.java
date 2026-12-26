@@ -759,6 +759,12 @@ class ListingFilterSpecificationTest {
         filter.setId(listingPendingApartment.getId());
 
         assertThat(listingService.filterListings(filter, unpaged()).getContent()).isEmpty();
+
+        /* An owner finds their own listing by id, but not another owner's */
+        assertThat(listingService.filterOwnerListings(owner, filter))
+                .extracting(Listing::getId)
+                .containsExactly(listingPendingApartment.getId());
+        assertThat(listingService.filterOwnerListings(otherOwner, filter)).isEmpty();
     }
 
     @Test

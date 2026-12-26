@@ -175,6 +175,15 @@
   word-break: break-word;
 }
 
+/* Line height matches the first line of the title */
+.listingId {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  line-height: 1.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .subtitle {
   font-size: 0.95rem;
   color: var(--text-secondary);

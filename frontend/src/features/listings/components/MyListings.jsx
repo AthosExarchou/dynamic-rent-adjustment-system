@@ -19,7 +19,7 @@ import { getImageUrl, DEFAULT_LISTING_IMAGE, handleListingImageError } from '../
 import styles from './MyListings.module.css';
 
 const PAGE_SIZE = 9;
-const FILTER_FIELDS = ['title', 'status', 'type'];
+const FILTER_FIELDS = ['title', 'status', 'type', 'id'];
 
 const truncateTitle = (title, maxLength = 35) => {
   if (!title) return 'this property';
@@ -266,6 +266,7 @@ export default function MyListings() {
               <div className={styles.cardContent}>
                 <div className={styles.cardTop}>
                   <h3 className={styles.cardTitle}>{l.title}</h3>
+                  <span className={styles.listingId} title="Listing ID">ID {l.id}</span>
                 </div>
 
                 {l.subtitle && <p className={styles.subtitle}>{l.subtitle}</p>}

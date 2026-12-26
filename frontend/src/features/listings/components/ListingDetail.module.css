@@ -135,7 +135,25 @@
   min-width: 0;
 }
 
+/* Baseline alignment keeps the ID level with the first line of the title */
+.mainTitleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.listingId {
+  flex-shrink: 0;
+  font-size: 1rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .mainTitle {
+  flex: 1;
+  min-width: 0;
   font-size: 2.25rem;
   font-weight: 800;
   color: var(--text-primary);
@@ -643,6 +661,17 @@
 }
 
 @media (max-width: 768px) {
+  /* Give long titles the full width and place the ID below them */
+  .mainTitleRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-bottom: 0.5rem;
+  }
+  .mainTitle {
+    flex: none;
+    margin-bottom: 0.25rem;
+  }
   .heroWrapper {
     height: 260px;
   }
