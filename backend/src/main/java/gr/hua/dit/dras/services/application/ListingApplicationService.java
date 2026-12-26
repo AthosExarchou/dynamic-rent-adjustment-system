@@ -288,13 +288,7 @@ public class ListingApplicationService {
         User user = requireUser();
         Listing listing = requireListing(listingId);
 
-        validateModificationRights(listing, user);
-
-        /* Rented listings cannot be manually deleted */
-        if (listing.getTenant() != null) {
-            throw new IllegalStateException(
-                    "Listing has an active rental and cannot be deleted.");
-        }
+        listingService.validateListingDeletionRights(listing, user); // rejects rented listings
 
         String ownerEmail = listing.getOwner().getUser().getEmail();
 

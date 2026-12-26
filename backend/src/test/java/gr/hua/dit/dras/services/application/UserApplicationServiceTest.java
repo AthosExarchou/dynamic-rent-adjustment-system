@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -154,5 +155,26 @@ class UserApplicationServiceTest {
         verify(userService).deleteUser(4);
         verify(emailService).sendAccountDeletionEmail("testuser44new5@gmail.com", targetUser, "selfDeleted");
         assertThat(targetUser.getNotifications()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Should not delete anything when rented listings block self account deletion")
+    void deleteCurrentUserAccount_blockedByRentedListings() {
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(targetUser));
+        when(passwordEncoder.matches("rawPassword123", "encodedPassword123")).thenReturn(true);
+        doThrow(new IllegalStateException("Rented listings"))
+                .when(listingService).validateNoRentedListings(targetUser);
+
+        AccountDeletionRequest request = new AccountDeletionRequest();
+        request.setPassword("rawPassword123");
+        request.setConfirmationPhrase("DELETE MY ACCOUNT");
+
+        assertThatThrownBy(() -> userApplicationService.deleteCurrentUserAccount(request))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Rented listings");
+
+        verify(listingService, never()).deleteAllListingsForOwner(any());
+        verify(userService, never()).deleteUser(anyInt());
+        verifyNoInteractions(notificationService, emailService);
     }
 }

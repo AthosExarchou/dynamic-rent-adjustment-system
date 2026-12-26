@@ -101,6 +101,9 @@ public class UserApplicationService {
                 throw new IllegalArgumentException("Incorrect password.");
             }
 
+            /* Owners must release their tenants first. Admin deletion skips this check. */
+            listingService.validateNoRentedListings(currentUser);
+
             /* Clean up domain footprint */
             cleanupUserFootprint(currentUser);
             userService.deleteUser(actorId);
@@ -108,7 +111,7 @@ public class UserApplicationService {
             log.info("SECURITY_AUDIT | event=SELF_DELETE | result=SUCCESS | actorId={} | actorEmail={}",
                     actorId, actorEmail);
 
-        } catch (IllegalArgumentException | AccessDeniedException e) {
+        } catch (IllegalArgumentException | IllegalStateException | AccessDeniedException e) {
             log.warn("SECURITY_AUDIT | event=SELF_DELETE | result=DENIED | actorId={} | actorEmail={} | reason={}",
                     actorId, actorEmail, e.getMessage());
             throw e;

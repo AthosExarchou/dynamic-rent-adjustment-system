@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -323,7 +324,7 @@ public class ListingService {
 
         Specification<Listing> spec = Specification.allOf(); // starts with an empty specification
 
-        /* Exact listing id, used by the admin approval search */
+        /* Exact listing id, used by the admin approval and owner listing searches */
         if (filter.getId() != null) {
             spec = spec.and((root, query, cb) ->
                     cb.equal(root.get("id"), filter.getId()));
@@ -598,6 +599,55 @@ public class ListingService {
         if (listing.isRented()) {
             throw new IllegalStateException("Cannot modify a rented listing");
         }
+    }
+
+    /**
+     * Checks that the user may delete the listing. The tenant of a rented listing must be unassigned first.
+     */
+    public void validateListingDeletionRights(Listing listing, User currentUser) {
+
+        validateListingOwnership(listing, currentUser);
+
+        if (listing.isRented()) {
+            throw new IllegalStateException("You cannot delete the listing " + describe(listing)
+                    + " while it is rented. Unassign its tenant from the listing's Applications page first.");
+        }
+    }
+
+    /**
+     * Prevents users from deleting their own account while any of their listings is rented.
+     * The message names every rented listing, so the owner knows which tenants to unassign.
+     */
+    @Transactional(readOnly = true)
+    public void validateNoRentedListings(User user) {
+
+        if (user.getOwner() == null) {
+            return;
+        }
+
+        String rentedListings = getListingsByOwner(user.getOwner()).stream()
+                .filter(Listing::isRented)
+                .sorted(Comparator.comparing(Listing::getId))
+                .map(this::describe)
+                .collect(Collectors.joining(", "));
+        if (rentedListings.isEmpty()) {
+            return;
+        }
+
+        /* Only users with the OWNER role can unassign a tenant */
+        boolean canUnassignTenant = user.getRoles().stream()
+                .anyMatch(role -> "OWNER".equals(role.getName()));
+        String nextStep = canUnassignTenant
+                ? "Unassign the tenant from each listing's Applications page first."
+                : "Your OWNER role has been revoked, so contact an administrator.";
+
+        throw new IllegalStateException("You cannot delete your account while you have rented listings: "
+                + rentedListings + ". " + nextStep);
+    }
+
+    /* Titles are not unique, so the id is included. */
+    private String describe(Listing listing) {
+        return "\"" + listing.getTitle() + "\" (ID " + listing.getId() + ")";
     }
 
     @Transactional

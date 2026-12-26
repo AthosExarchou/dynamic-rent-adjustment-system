@@ -366,11 +366,14 @@ class ListingApplicationServiceTest {
 
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
         when(listingService.getListing(100)).thenReturn(testListing);
+        doThrow(new IllegalStateException("Listing is rented"))
+                .when(listingService).validateListingDeletionRights(testListing, testUser);
 
         assertThatThrownBy(() -> listingApplicationService.deleteListing(100))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Listing has an active rental");
+                .hasMessage("Listing is rented");
         verify(listingService, never()).deleteListing(anyInt());
+        verifyNoInteractions(emailService);
     }
 
     @Test

@@ -7,7 +7,7 @@ import apiClient from '../../../shared/api/client';
 import styles from './ProfileForm.module.css';
 
 export default function DeleteAccountConfirm() {
-  const { logout } = useAuth();
+  const { logout, roles } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [formData, setFormData] = useState({ confirmationPhrase: '', password: '' });
@@ -64,6 +64,7 @@ export default function DeleteAccountConfirm() {
             <AlertTriangle size={24} />
             <div>
               <strong>Warning:</strong> Deleting your account is permanent. All your data, property listings, and rental histories will be irrecoverably lost.
+              {roles.includes('OWNER') && ' If any of your listings is rented, you must unassign its tenant first.'}
             </div>
           </div>
 

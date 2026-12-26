@@ -294,7 +294,7 @@ export default function MyListings() {
                     <Lock size={16} className={styles.rentedNoticeIcon} />
                     <div>
                       <strong>Active Lease</strong>
-                      <p>This property is currently rented. Editing and deletion are locked during the active lease.</p>
+                      <p>This property is currently rented and cannot be edited or deleted. To unlock it, unassign its tenant from Applications.</p>
                     </div>
                   </div>
                 )}
@@ -308,7 +308,7 @@ export default function MyListings() {
                     <button
                       className={`${styles.btn} ${styles.btnDisabledAction}`}
                       disabled
-                      title="This property has an active rental agreement and cannot be edited"
+                      title="This property has an active rental agreement and cannot be edited."
                     >
                       <Lock size={14} /> Edit
                     </button>
@@ -348,7 +348,7 @@ export default function MyListings() {
                     onClick={() => confirmDelete(l.id, l.title)}
                     className={`${styles.btn} ${isRented ? styles.btnDisabledAction : styles.btnDanger}`}
                     disabled={isRented}
-                    title={isRented ? "Rented listings cannot be deleted during an active lease" : "Delete listing"}
+                    title={isRented ? `"${l.title}" is rented. Unassign its tenant from Applications before deleting it.` : "Delete listing"}
                   >
                     <Trash2 size={16} /> Delete
                   </button>

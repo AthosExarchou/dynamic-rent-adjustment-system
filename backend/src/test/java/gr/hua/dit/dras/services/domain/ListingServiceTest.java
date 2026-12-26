@@ -791,6 +791,94 @@ public class ListingServiceTest {
                 .hasMessageContaining("Cannot modify a rented listing");
     }
 
+    private Listing createOwnedListing(Integer id, String title, ListingStatus status, Owner owner) {
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", id);
+        listing.setTitle(title);
+        listing.setStatus(status);
+        listing.setOwner(owner);
+        return listing;
+    }
+
+    private User createOwnerUser(String... roleNames) {
+        User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1);
+        Set<Role> roles = new HashSet<>();
+        for (String roleName : roleNames) {
+            roles.add(new Role(roleName));
+        }
+        user.setRoles(roles);
+
+        Owner owner = new Owner();
+        owner.setUser(user);
+        user.setOwner(owner);
+        return user;
+    }
+
+    @Test
+    @DisplayName("Should name the listing when deleting a rented listing")
+    void shouldNameListingWhenDeletingRentedListing() {
+        User user = createOwnerUser("USER", "OWNER");
+        Listing listing = createOwnedListing(12, "Studio in Kypseli", ListingStatus.RENTED, user.getOwner());
+
+        assertThatThrownBy(() -> listingService.validateListingDeletionRights(listing, user))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("You cannot delete the listing \"Studio in Kypseli\" (ID 12) while it is rented. "
+                        + "Unassign its tenant from the listing's Applications page first.");
+    }
+
+    @Test
+    @DisplayName("Should allow owner to delete a listing that is not rented")
+    void shouldAllowDeletingListingThatIsNotRented() {
+        User user = createOwnerUser("USER", "OWNER");
+        Listing listing = createOwnedListing(12, "Studio", ListingStatus.APPROVED, user.getOwner());
+
+        listingService.validateListingDeletionRights(listing, user);
+    }
+
+    @Test
+    @DisplayName("Should name only the rented listings when they block account deletion")
+    void shouldNameRentedListingsThatBlockAccountDeletion() {
+        User user = createOwnerUser("USER", "OWNER");
+        Owner owner = user.getOwner();
+        when(listingRepository.findByOwner(owner)).thenReturn(List.of(
+                createOwnedListing(15, "Loft", ListingStatus.RENTED, owner),
+                createOwnedListing(13, "Free House", ListingStatus.APPROVED, owner),
+                createOwnedListing(12, "Studio", ListingStatus.RENTED, owner)));
+
+        assertThatThrownBy(() -> listingService.validateNoRentedListings(user))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("You cannot delete your account while you have rented listings: "
+                        + "\"Studio\" (ID 12), \"Loft\" (ID 15). "
+                        + "Unassign the tenant from each listing's Applications page first.");
+    }
+
+    @Test
+    @DisplayName("Should refer a revoked owner to an administrator when rented listings block account deletion")
+    void shouldReferRevokedOwnerToAdministrator() {
+        User user = createOwnerUser("USER");
+        Owner owner = user.getOwner();
+        when(listingRepository.findByOwner(owner)).thenReturn(List.of(
+                createOwnedListing(12, "Studio", ListingStatus.RENTED, owner)));
+
+        assertThatThrownBy(() -> listingService.validateNoRentedListings(user))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("\"Studio\" (ID 12)")
+                .hasMessageContaining("contact an administrator");
+    }
+
+    @Test
+    @DisplayName("Should allow account deletion without rented listings or an owner profile")
+    void shouldAllowAccountDeletionWithoutRentedListings() {
+        User user = createOwnerUser("USER", "OWNER");
+        Owner owner = user.getOwner();
+        when(listingRepository.findByOwner(owner)).thenReturn(List.of(
+                createOwnedListing(12, "Studio", ListingStatus.APPROVED, owner)));
+
+        listingService.validateNoRentedListings(user);
+        listingService.validateNoRentedListings(new User());
+    }
+
     @Test
     @DisplayName("Should allow owner to view own rented listing")
     void shouldAllowOwnerToViewOwnRentedListing() {
