@@ -61,7 +61,6 @@ export default function DeleteAccountConfirm() {
 
         <div className={styles.body}>
           <div className={`${styles.alert} ${styles.alertWarning}`}>
-            <AlertTriangle size={24} />
             <div>
               <strong>Warning:</strong> Deleting your account is permanent. All your data, property listings, and rental histories will be irrecoverably lost.
               {roles.includes('OWNER') && ' If any of your listings is rented, you must unassign its tenant first.'}
