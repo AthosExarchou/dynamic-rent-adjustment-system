@@ -133,6 +133,12 @@ export default function ListingForm() {
             return;
           }
 
+          if (data.external) {
+            setUnauthorized(true);
+            setError('This listing is imported from an external source and cannot be edited.');
+            return;
+          }
+
           const isListingRented = Boolean(data.rented || data.status === 'RENTED');
           setIsRented(isListingRented);
 

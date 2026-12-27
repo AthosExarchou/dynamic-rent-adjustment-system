@@ -180,6 +180,13 @@ public class ListingApplicationService {
 
         validateModificationRights(listing, user);
 
+        /* External listings are read-only for every role. Only the import updates them. */
+        if (listing.isExternal()) {
+            throw new IllegalStateException(
+                    "This listing is imported from an external source and cannot be edited."
+            );
+        }
+
         /* Reject a form that was loaded before another user changed the listing. */
         int currentVersion = listing.getVersion() != null ? listing.getVersion() : 0;
         if (dto.getVersion() != null && dto.getVersion() != currentVersion) {

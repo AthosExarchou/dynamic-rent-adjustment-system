@@ -475,7 +475,7 @@ export default function ListingDetail() {
 
             <FavouriteButton listing={listing} variant="button" showText={true} />
 
-            {canEdit && !listing.rented && listing.status !== 'RENTED' && (
+            {canEdit && !listing.external && !listing.rented && listing.status !== 'RENTED' && (
               <Link
                 to={`/listings/edit/${listing.id}`}
                 state={{ from: `/listings/${listing.id}`, listFrom: backPath }}

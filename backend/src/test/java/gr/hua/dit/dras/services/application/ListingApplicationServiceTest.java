@@ -516,6 +516,31 @@ class ListingApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should reject an admin edit of an external listing")
+    void shouldRejectAdminEditOfExternalListing() {
+        testListing.setExternal(true);
+        testListing.setStatus(ListingStatus.APPROVED);
+        testListing.setTitle("Imported Title");
+
+        User adminUser = new User();
+        ReflectionTestUtils.setField(adminUser, "id", 99);
+        adminUser.setRoles(Set.of(new Role("ADMIN")));
+
+        ListingCreateDTO dto = new ListingCreateDTO();
+        dto.setTitle("Admin Title");
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+
+        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("external source and cannot be edited");
+
+        assertThat(testListing.getTitle()).isEqualTo("Imported Title");
+        verify(listingService, never()).updateListing(any());
+    }
+
+    @Test
     @DisplayName("Should accept an edit when the submitted version matches")
     void shouldAcceptMatchingVersion() {
         ReflectionTestUtils.setField(testListing, "version", 3);
