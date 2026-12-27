@@ -188,9 +188,11 @@ public class ListingController {
         combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
 
         int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
+        List<String> newImages = List.of();
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
-            combinedImages.addAll(imageStorageService.storeImages(
-                    listingDTO.getImageFiles(), listingSlots));
+            newImages = imageStorageService.storeImages(
+                    listingDTO.getImageFiles(), listingSlots);
+            combinedImages.addAll(newImages);
         }
         if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
             combinedImages = new java.util.ArrayList<>(
@@ -199,9 +201,15 @@ public class ListingController {
         listing.setImages(combinedImages);
         listingDTO.setImages(combinedImages);
 
-        listingApplicationService.createListing(
-                listing, firstName, lastName, phoneNumber
-        );
+        try {
+            listingApplicationService.createListing(
+                    listing, firstName, lastName, phoneNumber
+            );
+        } catch (RuntimeException e) {
+            /* The transaction was rolled back, so no listing uses these files. */
+            imageStorageService.deleteImages(newImages);
+            throw e;
+        }
         return ResponseEntity.ok().build();
     }
 
@@ -224,9 +232,11 @@ public class ListingController {
         combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
 
         int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
+        List<String> newImages = List.of();
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
-            combinedImages.addAll(imageStorageService.storeImages(
-                    listingDTO.getImageFiles(), listingSlots));
+            newImages = imageStorageService.storeImages(
+                    listingDTO.getImageFiles(), listingSlots);
+            combinedImages.addAll(newImages);
         }
         if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
             combinedImages = new java.util.ArrayList<>(
@@ -234,7 +244,14 @@ public class ListingController {
         }
         listingDTO.setImages(combinedImages);
 
-        Listing updated = listingApplicationService.editListing(id, listingDTO);
+        Listing updated;
+        try {
+            updated = listingApplicationService.editListing(id, listingDTO);
+        } catch (RuntimeException e) {
+            /* Delete only the new files. The saved listing still uses the others. */
+            imageStorageService.deleteImages(newImages);
+            throw e;
+        }
         return ResponseEntity.ok(this.listingMapper.map(updated));
     }
 
