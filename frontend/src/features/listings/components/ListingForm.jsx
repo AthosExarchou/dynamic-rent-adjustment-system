@@ -91,6 +91,7 @@ export default function ListingForm() {
   const [initialLoading, setInitialLoading] = useState(isEditMode);
   const [unauthorized, setUnauthorized] = useState(false);
   const [isRented, setIsRented] = useState(false);
+  const [isExternal, setIsExternal] = useState(false);
   const [currentListingStatus, setCurrentListingStatus] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [listingVersion, setListingVersion] = useState(null);
@@ -115,6 +116,7 @@ export default function ListingForm() {
     setUploadError('');
     setImages([]);
     setIsRented(false);
+    setIsExternal(false);
     setCurrentListingStatus(null);
     setRejectionReason('');
     setListingVersion(null);
@@ -134,8 +136,7 @@ export default function ListingForm() {
           }
 
           if (data.external) {
-            setUnauthorized(true);
-            setError('This listing is imported from an external source and cannot be edited.');
+            setIsExternal(true);
             return;
           }
 
@@ -375,7 +376,7 @@ export default function ListingForm() {
     );
   }
 
-  if (isRented) {
+  if (isRented || isExternal) {
     return (
       <div className={styles.container}>
         <div className={styles.card}>
@@ -384,9 +385,15 @@ export default function ListingForm() {
           </h2>
           <div className={styles.noticeBanner} style={{ backgroundColor: '#eff6ff', borderColor: '#bfdbfe', color: '#1e40af' }}>
             <Lock className={styles.noticeIcon} size={22} style={{ color: '#2563eb' }} />
-            <div>
-              <strong>Active Rental Agreement:</strong> This listing is currently rented and cannot be edited until the rental agreement concludes.
-            </div>
+            {isExternal ? (
+              <div>
+                <strong>External Listing:</strong> This listing is imported from an external source and cannot be edited.
+              </div>
+            ) : (
+              <div>
+                <strong>Active Rental Agreement:</strong> This listing is currently rented and cannot be edited until the rental agreement concludes.
+              </div>
+            )}
           </div>
           <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
             <Link

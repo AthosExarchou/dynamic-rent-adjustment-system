@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -25,6 +26,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -317,6 +322,75 @@ class ExternalImportPipelineIntegrationTest {
 
         Listing reimported = listingRepository.findBySourceUrl(url).orElseThrow();
         assertThat(reimported.getStatus()).isEqualTo(ListingStatus.DISABLED);
+    }
+
+    @Test
+    @DisplayName("Import stores the reported scrape date and never moves it back")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
+    void importPipeline_UsesReportedScrapeDate() throws Exception {
+        String url = "https://spitogatos.gr/listing/" + System.currentTimeMillis() + "_scraped";
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate oldDay = today.minusDays(40);
+
+        importWithScrapeDate(url, "\"" + oldDay + "\"");
+        Instant endOfOldDay = oldDay.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        assertThat(dateScrapedOf(url)).isEqualTo(endOfOldDay);
+
+        /* Past the 30-day grace period, so the cleanup can find it */
+        assertThat(listingRepository.findStaleExternalListingIds(
+                Instant.now().minus(30, ChronoUnit.DAYS), PageRequest.of(0, 1000)))
+                .contains(listingRepository.findBySourceUrl(url).orElseThrow().getId());
+
+        LocalDate newerDay = today.minusDays(5);
+        Instant endOfNewerDay = newerDay.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        importWithScrapeDate(url, "\"" + newerDay + "\"");
+        assertThat(dateScrapedOf(url)).isEqualTo(endOfNewerDay);
+
+        importWithScrapeDate(url, "\"" + oldDay + "\"");
+        assertThat(dateScrapedOf(url)).isEqualTo(endOfNewerDay);
+    }
+
+    @Test
+    @DisplayName("Import uses the current time when the scrape date is missing or in the future")
+    @WithMockUser(username = "admin@gmail.com", authorities = {"ADMIN", "USER"})
+    void importPipeline_FallsBackToCurrentTimeForScrapeDate() throws Exception {
+        String base = "https://spitogatos.gr/listing/" + System.currentTimeMillis();
+        LocalDate future = LocalDate.now(ZoneOffset.UTC).plusDays(10);
+
+        Instant before = Instant.now();
+        importWithScrapeDate(base + "_nodate", "null");
+        importWithScrapeDate(base + "_future", "\"" + future + "\"");
+        Instant after = Instant.now();
+
+        assertThat(dateScrapedOf(base + "_nodate")).isBetween(before, after);
+        assertThat(dateScrapedOf(base + "_future")).isBetween(before, after);
+    }
+
+    private void importWithScrapeDate(String url, String dateJson) throws Exception {
+        String json = String.format("""
+                [
+                    {
+                        "title": "Listing with scrape date",
+                        "description": "Description",
+                        "price": 500,
+                        "address": "Street 1",
+                        "sizeM2": 50,
+                        "sourceUrl": "%s",
+                        "dateScraped": %s
+                    }
+                ]
+                """, url, dateJson);
+
+        mockMvc.perform(post("/external-import/listings")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imported").value(1));
+    }
+
+    private Instant dateScrapedOf(String url) {
+        return listingRepository.findBySourceUrl(url).orElseThrow().getDateScraped();
     }
 
     @Test

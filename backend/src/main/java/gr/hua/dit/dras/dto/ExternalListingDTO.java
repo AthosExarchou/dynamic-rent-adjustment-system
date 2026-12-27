@@ -3,6 +3,7 @@ package gr.hua.dit.dras.dto;
 /* imports */
 import gr.hua.dit.dras.model.validation.ValidYearBuilt;
 import jakarta.validation.constraints.*;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.ArrayList;
 
@@ -59,6 +60,9 @@ public class ExternalListingDTO {
     @NotBlank(message = "Source URL is mandatory")
     @Size(max = 500)
     private String sourceUrl;
+
+    /* Day the source page was scraped. */
+    private LocalDate dateScraped;
 
     private List<String> images = new ArrayList<>();
 
@@ -174,6 +178,14 @@ public class ExternalListingDTO {
 
     public void setSourceUrl(String sourceUrl) {
         this.sourceUrl = sourceUrl;
+    }
+
+    public LocalDate getDateScraped() {
+        return dateScraped;
+    }
+
+    public void setDateScraped(LocalDate dateScraped) {
+        this.dateScraped = dateScraped;
     }
 
     public List<String> getImages() {

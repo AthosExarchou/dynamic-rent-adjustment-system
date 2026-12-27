@@ -485,6 +485,13 @@ export default function ListingDetail() {
               </Link>
             )}
 
+            {canEdit && listing.external && (
+              <div className={styles.rentedNoticeBanner}>
+                <Globe size={18} className={styles.rentedNoticeIcon} />
+                <span>This listing is imported from an external source and cannot be edited.</span>
+              </div>
+            )}
+
             {canEdit && (listing.rented || listing.status === 'RENTED') && (
               <div className={styles.rentedNoticeBanner}>
                 <Lock size={18} className={styles.rentedNoticeIcon} />

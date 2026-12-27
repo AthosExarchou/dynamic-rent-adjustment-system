@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -107,7 +109,7 @@ public class ExternalListingImportService {
                 if (listing.isPending()) {
                     listing.approve();
                 }
-                listing.setDateScraped(Instant.now());
+                listing.setDateScraped(resolveDateScraped(listing.getDateScraped(), dto.getDateScraped()));
 
                 listing.setImages(new ArrayList<>(resolveImportedImages(listing, dto.getImages())));
 
@@ -122,6 +124,26 @@ public class ExternalListingImportService {
 
         log.info("Import complete. Success: {}, Failed: {}", successCount, failCount);
         return successCount;
+    }
+
+    /**
+     * Returns the scrape time that starts the cleanup grace period.
+     *
+     * Uses the end of the reported day, capped at the current time. Payloads without
+     * a date count as scraped now. The stored time never moves back, so resending
+     * old data cannot expire a listing that was scraped more recently.
+     */
+    private Instant resolveDateScraped(Instant current, LocalDate reported) {
+        Instant now = Instant.now();
+        if (reported == null) {
+            return now;
+        }
+
+        Instant scraped = reported.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        if (scraped.isAfter(now)) {
+            scraped = now;
+        }
+        return current != null && current.isAfter(scraped) ? current : scraped;
     }
 
     /**

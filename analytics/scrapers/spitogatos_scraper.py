@@ -1139,6 +1139,19 @@ def clean_str(value: Any, max_len: int, default: Optional[str] = "") -> Optional
     return text[:max_len]
 
 
+def iso_date(value: Any) -> Optional[str]:
+    """Returns a YYYY-MM-DD value unchanged, or None for anything else.
+    """
+    parsed = pd.to_datetime(value, format="%Y-%m-%d", errors="coerce")
+    return None if pd.isna(parsed) else parsed.strftime("%Y-%m-%d")
+
+
+def failed_chunk_date(path: Path) -> Optional[str]:
+    """Reads the save date from a failed_chunk_<YYYYMMDD>_... file name."""
+    match = re.match(r"failed_chunk_(\d{4})(\d{2})(\d{2})_", path.name)
+    return iso_date("-".join(match.groups())) if match else None
+
+
 def save_failed_chunk(chunk: List[Dict[str, Any]], offset: int) -> Path:
     """Persists a rejected chunk so it can be replayed later."""
     timestamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -1318,6 +1331,7 @@ def push_to_backend(df: pd.DataFrame, api_url: Optional[str] = None, api_key: Op
 
         dto = {
             "sourceUrl": source_url,
+            "dateScraped": iso_date(row.get("date_scraped")),
             "title": clean_str(row.get("title"), 150, default="Ακίνητο"),
             "subtitle": clean_str(row.get("subtitle"), 250, default=None),
             "description": clean_str(row.get("description"), 5000, default=""),
@@ -1596,6 +1610,13 @@ def replay_failed_payloads(api_url: Optional[str] = None, api_key: Optional[str]
         if not isinstance(chunk, list) or not chunk:
             logger.warning("Replay: skipping malformed payload %s", fpath.name)
             continue
+
+        # Files saved before dateScraped was sent use the date in their name
+        saved_on = failed_chunk_date(fpath)
+        if saved_on:
+            for dto in chunk:
+                if isinstance(dto, dict) and not dto.get("dateScraped"):
+                    dto["dateScraped"] = saved_on
 
         imported, failed = send_chunks_to_backend(
             chunk, resolved_url, resolved_key, save_failed=False

@@ -358,6 +358,46 @@ class TestSpitogatosPipeline(unittest.TestCase):
 
         self.assertFalse(chunk_path.exists())
 
+    def test_replay_fills_missing_scrape_date_from_file_name(self):
+        scraper.FAILED_DIR.mkdir(parents=True, exist_ok=True)
+        chunk_path = scraper.FAILED_DIR / "failed_chunk_20261115_190058_offset300.json"
+        chunk_path.write_text(
+            json.dumps([{}, {"dateScraped": "2026-11-02"}]), encoding="utf-8"
+        )
+
+        with patch.object(scraper, "send_chunks_to_backend", return_value=(2, 0)) as send:
+            scraper.replay_failed_payloads("http://example.test/api", "key")
+
+        sent = send.call_args.args[0]
+        self.assertEqual(
+            [dto["dateScraped"] for dto in sent], ["2026-11-15", "2026-11-02"]
+        )
+
+    def test_iso_date_accepts_only_the_scraper_format(self):
+        self.assertEqual(scraper.iso_date("2026-10-13"), "2026-10-13")
+        for value in (20261013, 20261013.0, 0, float("nan"), None, "", "13/10/2026", "2026-13-40"):
+            with self.subTest(value=value):
+                self.assertIsNone(scraper.iso_date(value))
+
+    def test_push_payload_includes_scrape_date(self):
+        row = {
+            "url": "https://example.test/1",
+            "description": "Description",
+            "price": 1000,
+            "Μέγεθος": 60,
+        }
+        df = pd.DataFrame([
+            {**row, "date_scraped": "2026-10-13"},
+            {**row, "date_scraped": None},
+            {**row, "date_scraped": "not a date"},
+        ])
+
+        with patch.object(scraper, "send_chunks_to_backend", return_value=(3, 0)) as send:
+            scraper.push_to_backend(df, "http://example.test/api", "key")
+
+        sent = send.call_args.args[0]
+        self.assertEqual([dto["dateScraped"] for dto in sent], ["2026-10-13", None, None])
+
     def test_unparseable_characteristics_do_not_block_later_matches(self):
         html = """
         <dl class="property__details">

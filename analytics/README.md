@@ -137,6 +137,11 @@ python3 analytics/scrapers/spitogatos_scraper.py --push-only \
 `--push-only` reads `analytics/data/spitogatos_athens_listings.csv` and sends it as-is. It does not
 scrape and does not write to `analytics/data/`.
 
+Every push sends the day each listing was scraped, and the backend counts its cleanup grace period
+(30 days by default) from that day. The CSV keeps listings from earlier scrapes, so a push can import
+listings that are already past the grace period. The next nightly cleanup deletes them. Payload files
+saved before the scrape date was sent use the date in their file name when replayed.
+
 **Download missing images for saved listings without scraping:**
 ```bash
 python3 analytics/scrapers/spitogatos_scraper.py --image-only
