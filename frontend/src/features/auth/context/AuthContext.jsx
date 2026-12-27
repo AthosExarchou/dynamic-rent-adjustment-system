@@ -9,6 +9,7 @@ import apiClient from '../../../shared/api/client';
  * - `roles`      - Array of role name strings (e.g. ['USER', 'OWNER']).
  * - `isLoading`  - True while initial auth check is in progress.
  * - `isAuthenticated` - True when `user` is loaded and has account access.
+ * - `loggedOut`  - True from `logout()` until the next login. False when a session expires.
  * - `login(email, password)` - Authenticates and sets user state.
  * - `logout()`   - Ends session and clears user state.
  * - `hasRole(roleName)` - Check if user has a specific role.
@@ -28,6 +29,7 @@ function userHasAccountAccess(user) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loggedOut, setLoggedOut] = useState(false);
   const [accountRevokedMessage, setAccountRevokedMessage] = useState(null);
 
   const clearAccountRevokedMessage = useCallback(() => {
@@ -121,6 +123,7 @@ export function AuthProvider({ children }) {
       }
       setAccountRevokedMessage(null);
       setUser(loggedInUser);
+      setLoggedOut(false);
       return loggedInUser;
     } catch (err) {
       if (err?.code === 'ACCOUNT_DISABLED') {
@@ -131,6 +134,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // Set before the request, because an expired session clears the user during it
+    setLoggedOut(true);
     try {
       await apiClient('/auth/logout', { method: 'POST' });
     } catch {
@@ -173,6 +178,7 @@ export function AuthProvider({ children }) {
     clearAccountRevokedMessage,
     isLoading,
     isAuthenticated: user !== null && hasAccountAccess,
+    loggedOut,
     register,
     login,
     logout,

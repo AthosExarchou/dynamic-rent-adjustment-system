@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../features/auth';
 
 export default function ProtectedRoute({ children, requiredRole }) {
-  const { isAuthenticated, isLoading, hasRole } = useAuth();
+  const { isAuthenticated, isLoading, loggedOut, hasRole } = useAuth();
   const location = useLocation();
+
+  // True once this page has been open with a signed-in user
+  const [wasAuthenticated, setWasAuthenticated] = useState(isAuthenticated);
+  if (isAuthenticated && !wasAuthenticated) {
+    setWasAuthenticated(true);
+  }
 
   if (isLoading) {
     return (
@@ -19,7 +25,9 @@ export default function ProtectedRoute({ children, requiredRole }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    // Forget the page the user logged out from, because the next user may be someone else.
+    // Pages opened after the logout are remembered.
+    return <Navigate to="/login" state={loggedOut && wasAuthenticated ? null : { from: location }} replace />;
   }
 
   if (requiredRole) {

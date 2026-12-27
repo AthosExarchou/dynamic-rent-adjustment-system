@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import styles from './AuthForm.module.css';
@@ -7,6 +7,7 @@ import styles from './AuthForm.module.css';
 export default function LoginForm() {
   const { login, accountRevokedMessage, clearAccountRevokedMessage } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -26,7 +27,13 @@ export default function LoginForm() {
     clearAccountRevokedMessage();
     try {
       await login(email, password);
-      navigate('/');
+      // ProtectedRoute passes the page it blocked, including that page's own state
+      const from = location.state?.from;
+      if (from) {
+        navigate(from, { replace: true, state: from.state });
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       if (err?.message && err.message !== 'Invalid credentials' && !err.message.startsWith('API Error')) {
         setError(err.message);
