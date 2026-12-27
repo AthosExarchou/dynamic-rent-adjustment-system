@@ -419,11 +419,21 @@ public class ListingApplicationService {
 
         listingService.validateListingOwnership(listing, user); // validates permissions
 
-        if (listing.getTenant() == null) {
+        Tenant tenant = listing.getTenant();
+        if (tenant == null) {
             throw new IllegalStateException("This listing has no tenant assigned.");
         }
-        Integer tenantId = listing.getTenant().getId();
-        tenantService.unassignTenantFromListing(listingId, tenantId);
+        tenantService.unassignTenantFromListing(listingId, tenant.getId());
+
+        /* Send Email */
+        if (tenant.getUser() != null) {
+            trySendEmail(() -> emailService.sendEmailNotification(
+                    tenant.getUser().getEmail(),
+                    tenant.getFirstName() + " " + tenant.getLastName(),
+                    listing,
+                    "rentalEndedByOwner"
+            ));
+        }
     }
 
     /* Application Workflows */

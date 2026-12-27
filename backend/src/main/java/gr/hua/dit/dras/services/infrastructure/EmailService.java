@@ -129,6 +129,13 @@ public class EmailService {
             case "listingRentedToSomeoneElse" -> listingLabel != null
                     ? "The listing you applied for, " + listingLabel + ", has been rented to someone else."
                     : "A listing you applied for has been rented to someone else.";
+            case "rentalEndedByOwner" -> listingLabel != null
+                    ? "Your rental of listing " + listingLabel + " has been ended by the listing owner."
+                    : "Your rental has been ended by the listing owner.";
+            case "rentalListingRemoved" -> listingLabel != null
+                    ? "The listing you were renting, " + listingLabel
+                            + ", has been removed from the platform, so your rental has ended."
+                    : "The listing you were renting has been removed from the platform, so your rental has ended.";
             case "userDetailsChanged" -> resolveUserDetailsChangedMessage(context);
             case "adminDeleted" -> "Your account has been deleted by an administrator.";
             case "selfDeleted", "accountDeleted" -> "Your account has been deleted. We hope to see you again.";
@@ -210,6 +217,7 @@ public class EmailService {
         Context context = new Context();
         context.setVariable("name", name);
         context.setVariable("listing", listing);
+        context.setVariable("emailType", emailType);
 
         String subject;
         String template;
@@ -238,6 +246,14 @@ public class EmailService {
             case "listingRentedToSomeoneElse":
                 subject = "A listing you applied for has been rented";
                 template = "email/listing-rented-to-someone-else.html";
+                break;
+            case "rentalEndedByOwner":
+                subject = "Your rental has been ended by the listing owner";
+                template = "email/rental-ended.html";
+                break;
+            case "rentalListingRemoved":
+                subject = "The listing you were renting has been removed";
+                template = "email/rental-ended.html";
                 break;
             case "listingResubmittedAdmin":
                 subject = "A rejected listing has been edited and re-submitted for approval";

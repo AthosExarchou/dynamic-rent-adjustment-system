@@ -358,6 +358,8 @@ class EmailServiceTest {
                 "adminRejected",
                 "ownerRejectedApplication",
                 "listingRentedToSomeoneElse",
+                "rentalEndedByOwner",
+                "rentalListingRemoved",
                 "listingResubmittedAdmin"
         };
         String[] expectedPaths = {
@@ -365,8 +367,10 @@ class EmailServiceTest {
                 "/my-listings",
                 "/my-listings",
                 "/my-listings",
-                "/listings",
-                "/listings",
+                "/my-applications",
+                "/my-applications",
+                "/my-applications",
+                "/my-applications",
                 "/admin/approvals"
         };
         String[] expectedMessages = {
@@ -376,6 +380,8 @@ class EmailServiceTest {
                 "Unfortunately, your listing \"Sunny Flat\" (ID 42) has been rejected by the administrator.",
                 "Your application for listing \"Sunny Flat\" (ID 42) has been rejected by the listing owner.",
                 "The listing you applied for, \"Sunny Flat\" (ID 42), has been rented to someone else.",
+                "Your rental of listing \"Sunny Flat\" (ID 42) has been ended by the listing owner.",
+                "The listing you were renting, \"Sunny Flat\" (ID 42), has been removed from the platform, so your rental has ended.",
                 "A previously rejected listing \"Sunny Flat\" (ID 42) has been updated and re-submitted for approval."
         };
 
@@ -400,6 +406,28 @@ class EmailServiceTest {
                 notificationMessage.capture()
         );
         assertThat(notificationMessage.getAllValues()).containsExactly(expectedMessages);
+    }
+
+    @Test
+    @DisplayName("Should explain why the rental ended with only the matching text")
+    void rentalEndedEmail_rendersOnlyMatchingReason() throws Exception {
+        Owner owner = new Owner("John", "Owner", "+30123456789", false);
+        owner.setUser(user("johnowner", "owner@example.com"));
+        Listing listing = listing(owner);
+        String endedByOwner = "by the property owner";
+        String listingRemoved = "from the platform, so your rental has ended";
+
+        MimeMessage ownerMessage = newMimeMessage();
+        MimeMessage removedMessage = newMimeMessage();
+        when(mailSender.createMimeMessage()).thenReturn(ownerMessage, removedMessage);
+
+        emailService.sendEmailNotification("tenant@example.com", "Jane Tenant", listing, "rentalEndedByOwner");
+        emailService.sendEmailNotification("tenant@example.com", "Jane Tenant", listing, "rentalListingRemoved");
+
+        assertThat(extractHtml(ownerMessage)).contains(endedByOwner).doesNotContain(listingRemoved);
+        assertThat(extractHtml(removedMessage)).contains(listingRemoved).doesNotContain(endedByOwner);
+        assertThat(ownerMessage.getSubject()).isEqualTo("Your rental has been ended by the listing owner");
+        assertThat(removedMessage.getSubject()).isEqualTo("The listing you were renting has been removed");
     }
 
     @Test

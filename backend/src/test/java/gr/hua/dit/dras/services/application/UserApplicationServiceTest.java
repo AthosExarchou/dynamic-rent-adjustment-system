@@ -2,6 +2,7 @@ package gr.hua.dit.dras.services.application;
 
 /* imports */
 import gr.hua.dit.dras.dto.AccountDeletionRequest;
+import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.Notification;
 import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.Role;
@@ -22,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -50,6 +52,8 @@ class UserApplicationServiceTest {
     private NotificationService notificationService;
     @Mock
     private SessionRegistry sessionRegistry;
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private UserApplicationService userApplicationService;
@@ -118,6 +122,72 @@ class UserApplicationServiceTest {
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
         verify(sessionRegistry).getAllPrincipals();
+    }
+
+    @Test
+    @DisplayName("Should notify every tenant whose rented listing is removed with its owner")
+    void deleteUserAsAdmin_notifiesTenantsOfRemovedListings() {
+        Owner owner = new Owner();
+        ReflectionTestUtils.setField(owner, "id", 20);
+        owner.setUser(targetUser);
+        targetUser.setOwner(owner);
+
+        Listing firstRented = rentedListing(101, "First", "first@test.com");
+        Listing secondRented = rentedListing(102, "Second", "second@test.com");
+        Listing vacant = new Listing();
+        ReflectionTestUtils.setField(vacant, "id", 103);
+        owner.setListings(new ArrayList<>(List.of(firstRented, secondRented, vacant)));
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
+        when(userService.getUser(4)).thenReturn(targetUser);
+        /* The real cleanup clears the tenants, so they must be collected before it runs */
+        doAnswer(invocation -> {
+            firstRented.setTenant(null);
+            secondRented.setTenant(null);
+            return null;
+        }).when(listingService).deleteAllListingsForOwner(owner);
+        /* A failure for one tenant must not stop the next one */
+        doThrow(new RuntimeException("Mail server down")).when(emailService)
+                .sendEmailNotification("first@test.com", "First Tenant", firstRented, "rentalListingRemoved");
+
+        userApplicationService.deleteUserAsAdmin(4);
+
+        verify(userService).deleteUser(4);
+        verify(emailService).sendEmailNotification(
+                "first@test.com", "First Tenant", firstRented, "rentalListingRemoved");
+        verify(emailService).sendEmailNotification(
+                "second@test.com", "Second Tenant", secondRented, "rentalListingRemoved");
+        verify(emailService, times(2)).sendEmailNotification(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Should not send rental emails when the deleted owner has no rented listings")
+    void deleteUserAsAdmin_noRentedListingsSendsNoRentalEmail() {
+        Owner owner = new Owner();
+        ReflectionTestUtils.setField(owner, "id", 20);
+        owner.setUser(targetUser);
+        targetUser.setOwner(owner);
+        owner.setListings(new ArrayList<>(List.of(new Listing())));
+
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
+        when(userService.getUser(4)).thenReturn(targetUser);
+
+        userApplicationService.deleteUserAsAdmin(4);
+
+        verify(emailService).sendAccountDeletionEmail("testuser44new5@gmail.com", targetUser, "adminDeleted");
+        verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
+    }
+
+    private Listing rentedListing(Integer id, String tenantFirstName, String tenantEmail) {
+        User tenantUser = new User();
+        tenantUser.setEmail(tenantEmail);
+        Tenant tenant = new Tenant(tenantFirstName, "Tenant", "1234567890");
+        tenant.setUser(tenantUser);
+
+        Listing listing = new Listing();
+        ReflectionTestUtils.setField(listing, "id", id);
+        listing.setTenant(tenant);
+        return listing;
     }
 
     @Test

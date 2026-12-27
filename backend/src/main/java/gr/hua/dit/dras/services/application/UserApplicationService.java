@@ -8,6 +8,9 @@ import gr.hua.dit.dras.services.domain.TenantService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import gr.hua.dit.dras.dto.AccountDeletionRequest;
+import gr.hua.dit.dras.entities.Listing;
+import gr.hua.dit.dras.entities.Owner;
+import gr.hua.dit.dras.entities.Tenant;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.model.validation.EmailNormalizer;
 import gr.hua.dit.dras.services.domain.UserService;
@@ -17,10 +20,14 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import java.util.List;
 
 /**
  * Application service responsible for orchestrating user-related account workflows.
@@ -34,7 +41,7 @@ import org.springframework.stereotype.Service;
  * - Allowing administrators to delete user accounts
  * - Performing security checks such as password re-authentication
  * - Ensuring proper cleanup of associated domain data (listings, tenant data, notifications)
- * - Triggering notification emails related to account deletion
+ * - Triggering notification emails related to account deletion, including to tenants who lose their rental
  * - Recording security-relevant audit logs
  *
  * The service operates at the application layer and defines the transactional
@@ -58,6 +65,11 @@ public class UserApplicationService {
     private final TenantService tenantService;
     private final NotificationService notificationService;
     private final SessionRegistry sessionRegistry;
+    private final TransactionTemplate newTransaction;
+
+    /* A tenant who loses their rental, captured before the listing is deleted */
+    private record EndedRental(String tenantEmail, String tenantName, Listing listing) {
+    }
 
     public UserApplicationService(
             UserService userService,
@@ -66,7 +78,8 @@ public class UserApplicationService {
             ListingService listingService,
             TenantService tenantService,
             NotificationService notificationService,
-            SessionRegistry sessionRegistry
+            SessionRegistry sessionRegistry,
+            PlatformTransactionManager transactionManager
     ) {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
@@ -75,6 +88,8 @@ public class UserApplicationService {
         this.tenantService = tenantService;
         this.notificationService = notificationService;
         this.sessionRegistry = sessionRegistry;
+        this.newTransaction = new TransactionTemplate(transactionManager);
+        this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Transactional
@@ -165,8 +180,13 @@ public class UserApplicationService {
                         "| actorEmail={} | targetId={} | targetEmail={}",
                 actorId, actorEmail, targetId, targetEmail);
 
+        final List<EndedRental> endedRentals;
+
         try {
             userService.assertNotAdmin(targetUser);
+
+            /* Cleanup unlinks the tenants, so they are collected first */
+            endedRentals = findRentalsToEnd(targetUser.getOwner());
 
             /* Clean up domain footprint */
             cleanupUserFootprint(targetUser);
@@ -189,7 +209,7 @@ public class UserApplicationService {
             throw e;
         }
 
-        /* Expire the deleted account's sessions and send Email */
+        /* Expire the deleted account's sessions and send Emails */
         String emailType = "adminDeleted";
         Runnable expireSessions = () -> SessionInvalidator.expireAll(sessionRegistry, targetEmail);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -204,6 +224,7 @@ public class UserApplicationService {
                                         "| actorEmail={} | targetId={} | targetEmail={}",
                                 actorId, actorEmail, targetId, targetEmail, e);
                     }
+                    notifyTenantsOfEndedRentals(endedRentals);
                 }
             });
         } else {
@@ -214,6 +235,43 @@ public class UserApplicationService {
                 log.error("SECURITY_AUDIT | event=ADMIN_DELETE | result=EMAIL_FAILED | actorId={} " +
                                 "| actorEmail={} | targetId={} | targetEmail={}",
                         actorId, actorEmail, targetId, targetEmail, e);
+            }
+            notifyTenantsOfEndedRentals(endedRentals);
+        }
+    }
+
+    /* Rentals that end when the owner's listings are deleted */
+    private List<EndedRental> findRentalsToEnd(Owner owner) {
+
+        if (owner == null) {
+            return List.of();
+        }
+
+        return owner.getListings().stream()
+                .filter(listing -> listing.getTenant() != null && listing.getTenant().getUser() != null)
+                .map(listing -> {
+                    Tenant tenant = listing.getTenant();
+                    return new EndedRental(
+                            tenant.getUser().getEmail(),
+                            tenant.getFirstName() + " " + tenant.getLastName(),
+                            listing);
+                })
+                .toList();
+    }
+
+    /* Tells each tenant that their rental ended because the listing was removed. */
+    private void notifyTenantsOfEndedRentals(List<EndedRental> endedRentals) {
+        for (EndedRental rental : endedRentals) {
+            try {
+                newTransaction.executeWithoutResult(status -> emailService.sendEmailNotification(
+                        rental.tenantEmail(),
+                        rental.tenantName(),
+                        rental.listing(),
+                        "rentalListingRemoved"
+                ));
+            } catch (Exception e) {
+                log.error("Failed to notify tenant [{}] that listing [{}] was removed",
+                        rental.tenantEmail(), rental.listing().getId(), e);
             }
         }
     }

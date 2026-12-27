@@ -273,7 +273,7 @@ export default function MyApplications() {
       ) : !hasAnything ? (
         <div className={styles.emptyState}>
           <FileText size={48} className={styles.emptyIcon} />
-          <p>You have not applied for any properties yet.</p>
+          <p>You have no pending applications or active rental.</p>
           <Link to="/listings" className={`${styles.btn} ${styles.btnPrimary}`}>
             <Building2 size={18} /> Browse Listings
           </Link>

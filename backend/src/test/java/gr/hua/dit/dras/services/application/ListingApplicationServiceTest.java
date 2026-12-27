@@ -349,6 +349,55 @@ class ListingApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("Should notify the tenant when the owner unassigns them")
+    void shouldNotifyTenantWhenUnassigned() {
+        testListing.setTenant(testTenant);
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        /* The real service clears the tenant, so the email must not read it from the listing */
+        doAnswer(invocation -> {
+            testListing.setTenant(null);
+            return null;
+        }).when(tenantService).unassignTenantFromListing(100, 5);
+
+        listingApplicationService.unassignTenant(100);
+
+        verify(listingService).validateListingOwnership(testListing, testUser);
+        verify(tenantService).unassignTenantFromListing(100, 5);
+        verify(emailService).sendEmailNotification(
+                "test@test.com", "Tenant Name", testListing, "rentalEndedByOwner");
+    }
+
+    @Test
+    @DisplayName("Should unassign the tenant even when the email fails")
+    void shouldUnassignTenantWhenEmailFails() {
+        testListing.setTenant(testTenant);
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+        doThrow(new RuntimeException("Mail server down"))
+                .when(emailService).sendEmailNotification(any(), any(), any(), any());
+
+        listingApplicationService.unassignTenant(100);
+
+        verify(tenantService).unassignTenantFromListing(100, 5);
+        verify(emailService).sendEmailNotification(
+                "test@test.com", "Tenant Name", testListing, "rentalEndedByOwner");
+    }
+
+    @Test
+    @DisplayName("Should not send an email when the listing has no tenant to unassign")
+    void shouldNotNotifyWhenListingHasNoTenant() {
+        when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
+        when(listingService.getListing(100)).thenReturn(testListing);
+
+        assertThatThrownBy(() -> listingApplicationService.unassignTenant(100))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("This listing has no tenant assigned.");
+
+        verifyNoInteractions(tenantService, emailService);
+    }
+
+    @Test
     @DisplayName("Should throw IllegalStateException when not authenticated")
     void shouldThrowWhenNotAuthenticated() {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.empty());
