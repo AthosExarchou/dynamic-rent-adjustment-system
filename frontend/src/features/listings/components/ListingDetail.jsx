@@ -35,7 +35,7 @@ import RoleAccessNotice from '../../../shared/components/RoleAccessNotice';
 import { LocationMap } from '../../../shared/components/Map';
 import { isRoleAccessRevoked } from '../../../shared/utils/roleAccess';
 import styles from './ListingDetail.module.css';
-import PriceDropIndicator, { computeAvgPricePerM2 } from './PriceDropIndicator';
+import PriceDropIndicator from './PriceDropIndicator';
 
 const MOCK_SHOWCASE_IDS = [101, 102, 103, 201, 202, 203];
 
@@ -101,14 +101,10 @@ export default function ListingDetail() {
         if (data && data.id) {
           setListing(data);
           setError(null);
-          // Fetch all approved listings to compute avg pricePerM2 for comparison
-          try {
-            const all = await apiClient('/listings', { signal: controller.signal });
-            const approved = all.filter(l => l.status === 'APPROVED' || l.approved);
-            setAvgPricePerM2(computeAvgPricePerM2(approved));
-          } catch {
-            // non-critical
-          }
+          // Not awaited, so the badge never delays the page
+          apiClient('/listings/filter?size=1', { signal: controller.signal })
+            .then(res => setAvgPricePerM2(res?.avgPricePerM2 ?? null))
+            .catch(() => {}); // non-critical
         } else {
           setListing(null);
           setError(

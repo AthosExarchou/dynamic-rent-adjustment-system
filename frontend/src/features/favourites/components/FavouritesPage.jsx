@@ -95,13 +95,9 @@ export default function FavouritesPage() {
   useEffect(() => {
     const controller = new AbortController();
     fetchFavourites(controller.signal);
-    apiClient('/listings', { signal: controller.signal })
-      .then((all) => {
-        if (Array.isArray(all)) {
-          const approved = all.filter(l => l.status === 'APPROVED' || l.approved);
-          setPlatformAvgPricePerM2(computeAvgPricePerM2(approved));
-        }
-      })
+    // size=1 because only the platform average is used
+    apiClient('/listings/filter?size=1', { signal: controller.signal })
+      .then(res => setPlatformAvgPricePerM2(res?.avgPricePerM2 ?? null))
       .catch(() => {});
     return () => controller.abort();
   }, [fetchFavourites]);
