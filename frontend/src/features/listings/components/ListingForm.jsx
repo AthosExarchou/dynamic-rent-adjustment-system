@@ -6,7 +6,7 @@ import apiClient from '../../../shared/api/client';
 import { LISTING_CONSTRAINTS, PROPERTY_TYPE_OPTIONS } from '../models/listing';
 import { OWNER_CONSTRAINTS } from '../../owners/models/owner';
 import PriceSuggestionWidget from './PriceSuggestionWidget';
-import { getImageUrl, getListingImageFallback } from '../../../shared/utils/imageUtils';
+import { getImageUrl, getListingImageFallback, prepareImageForUpload } from '../../../shared/utils/imageUtils';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/Toast';
 import { Select } from '../../../shared/components/Select';
@@ -40,6 +40,33 @@ const RESET_CONFIRMATIONS = {
   },
 };
 
+/**
+ * Shows a saved image from `src`, or a newly selected `file`. New photos appear
+ * once they are shrunk, because drawing the full-size originals freezes the page.
+ * `src` takes priority, so a fallback image replaces a file that failed to load.
+ */
+function PreviewImage({ src, file, alt, ...imgProps }) {
+  const [fileUrl, setFileUrl] = useState(null);
+
+  useEffect(() => {
+    if (!file) return;
+    let active = true;
+    let url = null;
+    prepareImageForUpload(file).then(prepared => {
+      if (!active) return;
+      url = URL.createObjectURL(prepared);
+      setFileUrl(url);
+    });
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [file]);
+
+  const shownSrc = src || fileUrl;
+  return shownSrc ? <img src={shownSrc} alt={alt} {...imgProps} /> : null;
+}
+
 export default function ListingForm() {
   const { listingId } = useParams();
   const isEditMode = Boolean(listingId);
@@ -48,7 +75,6 @@ export default function ListingForm() {
   const location = useLocation();
   const toast = useToast();
   const fileInputRef = useRef(null);
-  const objectUrlsRef = useRef(new Set());
   const [formData, setFormData] = useState({
     title: '', subtitle: '', description: '', price: '', address: '',
     sizeM2: '', propertyType: 'APARTMENT', rentalDuration: 'LONG_TERM',
@@ -197,18 +223,12 @@ export default function ListingForm() {
     setImages(prev => {
       const remaining = maxImages - prev.length;
       if (remaining <= 0) return prev;
-      const toAdd = incoming.slice(0, remaining).map(file => {
-        const objectUrl = URL.createObjectURL(file);
-        objectUrlsRef.current.add(objectUrl);
-        return {
-          id: `file-${Date.now()}-${Math.random()}`,
-          type: 'file',
-          file,
-          objectUrl,
-          preview: objectUrl,
-          name: file.name
-        };
-      });
+      const toAdd = incoming.slice(0, remaining).map(file => ({
+        id: `file-${Date.now()}-${Math.random()}`,
+        type: 'file',
+        file,
+        name: file.name
+      }));
       return [...prev, ...toAdd];
     });
   };
@@ -235,23 +255,8 @@ export default function ListingForm() {
   };
 
   const handleRemoveImage = (indexToRemove) => {
-    const item = images[indexToRemove];
-    if (item && item.type === 'file' && item.objectUrl) {
-      URL.revokeObjectURL(item.objectUrl);
-      objectUrlsRef.current.delete(item.objectUrl);
-    }
     setImages(prev => prev.filter((_, idx) => idx !== indexToRemove));
   };
-
-  // Revoke object URLs only on unmount. Other image state changes must not
-  // invalidate previews that are still displayed.
-  useEffect(() => {
-    const urls = objectUrlsRef.current;
-    return () => {
-      urls.forEach(url => URL.revokeObjectURL(url));
-      urls.clear();
-    };
-  }, []);
 
   const executeSubmit = async () => {
     setLoading(true);
@@ -290,14 +295,14 @@ export default function ListingForm() {
     }
 
     // Append retained images and new files. Broken images are not saved.
-    images.forEach(img => {
-      if (img.hasError) return;
+    for (const img of images) {
+      if (img.hasError) continue;
       if ((img.type === 'existing' || img.type === 'url') && img.path) {
         formDataPayload.append('images', img.path);
       } else if (img.type === 'file' && img.file) {
-        formDataPayload.append('imageFiles', img.file);
+        formDataPayload.append('imageFiles', await prepareImageForUpload(img.file));
       }
-    });
+    }
 
     const endpoint = isEditMode ? `/listings/edit/${listingId}` : '/listings/new';
 
@@ -706,14 +711,14 @@ export default function ListingForm() {
               <div className={styles.previewGrid}>
                 {images.map((item, index) => {
                   const isBroken = Boolean(item.hasError);
-                  const previewSrc = item.preview;
                   return (
                     <div
                       key={item.id || index}
                       className={`${styles.previewCard} ${isBroken ? styles.previewCardError : ''}`}
                     >
-                      <img
-                        src={previewSrc}
+                      <PreviewImage
+                        src={item.preview}
+                        file={item.file}
                         alt={`Property preview ${index + 1}`}
                         className={`${styles.previewImage} ${isBroken ? styles.previewImageError : ''}`}
                         decoding="async"
