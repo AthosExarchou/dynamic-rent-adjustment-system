@@ -27,7 +27,10 @@ export default function ProtectedRoute({ children, requiredRole }) {
   if (!isAuthenticated) {
     // Forget the page the user logged out from, because the next user may be someone else.
     // Pages opened after the logout are remembered.
-    return <Navigate to="/login" state={loggedOut && wasAuthenticated ? null : { from: location }} replace />;
+    const loginState = loggedOut && wasAuthenticated
+      ? null
+      : { from: location, sessionExpired: wasAuthenticated };
+    return <Navigate to="/login" state={loginState} replace />;
   }
 
   if (requiredRole) {

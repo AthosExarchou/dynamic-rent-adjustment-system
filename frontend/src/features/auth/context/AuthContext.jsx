@@ -42,8 +42,8 @@ export function AuthProvider({ children }) {
       setAccountRevokedMessage(event.detail?.message || ACCOUNT_REVOKED_MESSAGE);
     };
     const handleSessionExpired = () => {
+      // Keep the revoked message. Requests sent after a revocation also report an expired session.
       setUser(null);
-      setAccountRevokedMessage(null);
     };
     window.addEventListener('dras:account-disabled', handleAccountDisabled);
     window.addEventListener('dras:session-expired', handleSessionExpired);

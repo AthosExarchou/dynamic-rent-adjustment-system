@@ -53,11 +53,12 @@ class MacroAnalyticsControllerTest {
     }
 
     @Test
-    @DisplayName("Unauthenticated request to /api/analytics/macro-forecast is rejected (redirect or 401)")
+    @DisplayName("Unauthenticated request to /api/analytics/macro-forecast returns 401 SESSION_EXPIRED")
     void getMacroForecast_Unauthenticated_Rejected() throws Exception {
         mockMvc.perform(get("/api/analytics/macro-forecast")
                         .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().is3xxRedirection());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
     }
 
     @Test

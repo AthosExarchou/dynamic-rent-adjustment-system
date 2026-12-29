@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ProfileController.class)
@@ -41,15 +40,15 @@ class ProfileControllerTest {
     private UserService userService;
 
     @Test
-    @DisplayName("Unauthenticated request to change-password redirects to login")
-    void changePassword_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("Unauthenticated request to change-password returns 401 SESSION_EXPIRED")
+    void changePassword_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(post("/user/change-password/1")
                         .with(csrf())
                         .param("oldPassword", "OldPass1!")
                         .param("newPassword", "NewPass1!")
                         .param("confirmPassword", "NewPass1!"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
     }
 
     @Test

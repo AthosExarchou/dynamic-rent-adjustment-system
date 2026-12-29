@@ -50,7 +50,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ListingController.class)
@@ -165,11 +164,11 @@ class ListingControllerWebMvcTest {
     }
 
     @Test
-    @DisplayName("GET /listings/forapproval unauthenticated redirects to login")
-    void getForApproval_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("GET /listings/forapproval unauthenticated returns 401 SESSION_EXPIRED")
+    void getForApproval_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/listings/forapproval"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
 
         verifyNoInteractions(listingService);
     }
@@ -682,13 +681,13 @@ class ListingControllerWebMvcTest {
     }
 
     @Test
-    @DisplayName("POST /listings/edit/{id} unauthenticated redirects to login")
-    void editListing_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("POST /listings/edit/{id} unauthenticated returns 401 SESSION_EXPIRED")
+    void editListing_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(post("/listings/edit/10")
                         .with(csrf())
                         .param("title", "New Title"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
 
         verifyNoInteractions(listingApplicationService);
     }

@@ -41,10 +41,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -180,11 +181,22 @@ class SecurityRegressionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Anonymous requests redirect to GET /login, which stays public and answers 401")
-    void loginPath_StaysPublic() throws Exception {
-        mockMvc.perform(get("/favourites"))
-                .andExpect(redirectedUrl("http://localhost/login"));
+    @DisplayName("Anonymous requests get 401 SESSION_EXPIRED for every HTTP method")
+    void anonymousRequests_ReturnSessionExpired() throws Exception {
+        for (MockHttpServletRequestBuilder request : List.of(
+                get("/favourites"),
+                post("/favourites/1").with(csrf()),
+                put("/notifications/1/read").with(csrf()),
+                delete("/notifications/1").with(csrf()))) {
+            mockMvc.perform(request)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+        }
+    }
 
+    @Test
+    @DisplayName("GET /login stays public and answers 401")
+    void loginPath_StaysPublic() throws Exception {
         mockMvc.perform(get("/login"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Please authenticate via /api/auth/login"));

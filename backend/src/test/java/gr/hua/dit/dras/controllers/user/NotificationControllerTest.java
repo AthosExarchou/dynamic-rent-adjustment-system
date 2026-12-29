@@ -35,7 +35,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(NotificationController.class)
@@ -72,11 +71,11 @@ class NotificationControllerTest {
     }
 
     @Test
-    @DisplayName("Unauthenticated request to /notifications is redirected to login")
-    void getNotifications_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("Unauthenticated request to /notifications returns 401 SESSION_EXPIRED")
+    void getNotifications_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/notifications"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
 
         verifyNoInteractions(notificationService);
     }
@@ -208,12 +207,12 @@ class NotificationControllerTest {
     }
 
     @Test
-    @DisplayName("Unauthenticated request to delete notification redirects to login")
-    void deleteNotification_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("Unauthenticated request to delete notification returns 401 SESSION_EXPIRED")
+    void deleteNotification_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(delete("/notifications/5")
                         .with(csrf()))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
 
         verifyNoInteractions(notificationService);
     }

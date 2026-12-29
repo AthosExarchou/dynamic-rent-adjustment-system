@@ -20,7 +20,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -155,9 +154,14 @@ public class SecurityConfig {
                     }
                 }, BasicAuthenticationFilter.class)
 
-                /* Anonymous requests redirect to /login. */
+                /* Anonymous requests get a JSON 401. */
                 .exceptionHandling((exceptions) -> exceptions
-                        .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"))
+                        .authenticationEntryPoint((request, response, exception) -> AuthErrorResponse.write(
+                                response,
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                AuthErrorResponse.SESSION_EXPIRED_MESSAGE,
+                                AuthErrorResponse.SESSION_EXPIRED_CODE
+                        ))
                 )
 
                 .logout((logout) -> logout

@@ -88,11 +88,11 @@ class FavouriteControllerTest {
     }
 
     @Test
-    @DisplayName("Unauthenticated request to /favourites redirects to login")
-    void getFavourites_Unauthenticated_RedirectsToLogin() throws Exception {
+    @DisplayName("Unauthenticated request to /favourites returns 401 SESSION_EXPIRED")
+    void getFavourites_Unauthenticated_ReturnsUnauthorized() throws Exception {
         mockMvc.perform(get("/favourites"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("http://localhost/login"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
 
         verifyNoInteractions(favouriteService);
     }
