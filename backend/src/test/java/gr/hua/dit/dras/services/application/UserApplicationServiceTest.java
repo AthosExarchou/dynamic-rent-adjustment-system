@@ -224,6 +224,7 @@ class UserApplicationServiceTest {
         verify(notificationService).deleteNotificationsForUser(4);
         verify(userService).deleteUser(4);
         verify(emailService).sendAccountDeletionEmail("testuser44new5@gmail.com", targetUser, "selfDeleted");
+        verify(sessionRegistry).getAllPrincipals();
         assertThat(targetUser.getNotifications()).isEmpty();
     }
 
@@ -245,6 +246,6 @@ class UserApplicationServiceTest {
 
         verify(listingService, never()).deleteAllListingsForOwner(any());
         verify(userService, never()).deleteUser(anyInt());
-        verifyNoInteractions(notificationService, emailService);
+        verifyNoInteractions(notificationService, emailService, sessionRegistry);
     }
 }

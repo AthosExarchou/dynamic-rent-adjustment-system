@@ -137,12 +137,14 @@ public class UserApplicationService {
             throw e;
         }
 
-        /* Send Email */
+        /* Expire the deleted account's sessions on every device and send Email */
         String emailType = "selfDeleted";
+        Runnable expireSessions = () -> SessionInvalidator.expireAll(sessionRegistry, actorEmail);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
+                    expireSessions.run();
                     try {
                         emailService.sendAccountDeletionEmail(actorEmail, currentUser, emailType);
                     } catch (Exception e) {
@@ -152,6 +154,7 @@ public class UserApplicationService {
                 }
             });
         } else {
+            expireSessions.run();
             try {
                 emailService.sendAccountDeletionEmail(actorEmail, currentUser, emailType);
             } catch (Exception e) {

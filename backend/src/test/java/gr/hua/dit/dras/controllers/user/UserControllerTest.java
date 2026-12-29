@@ -153,11 +153,14 @@ public class UserControllerTest {
         doReturn(java.util.Collections.singletonList(
                 new org.springframework.security.core.authority.SimpleGrantedAuthority("USER"))).when(auth).getAuthorities();
         when(userService.getCurrentUserId()).thenReturn(1);
+        /* Another request from the same browser may end the expired session first */
+        doThrow(new IllegalStateException("Session already invalidated")).when(session).invalidate();
 
         ResponseEntity<?> response = userController.editUser(1, request, bindingResult, session);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         verify(userApplicationService).editUser(1, request);
+        verify(session).invalidate();
     }
 
     @Test

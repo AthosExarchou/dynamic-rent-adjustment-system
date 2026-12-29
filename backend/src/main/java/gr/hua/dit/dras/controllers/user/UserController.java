@@ -177,7 +177,10 @@ public class UserController {
 
         /* Handle Session Invalidation */
         if (!isAdmin && isSelfEdit) {
-            session.invalidate();
+            /* Sessions are matched by email. One left open under the previous email
+               would belong to whoever registers that address next. */
+            SessionInvalidator.expireAll(sessionRegistry, previousEmail);
+            invalidateIfActive(session);
             return ResponseEntity.ok(
                     java.util.Map.of("message", "Profile details updated, please log in again.", "requiresLogin", true)
             );
@@ -342,9 +345,18 @@ public class UserController {
         }
 
         userApplicationService.deleteCurrentUserAccount(request);
-        session.invalidate(); // force logout
+        invalidateIfActive(session); // force logout
 
         return ResponseEntity.ok().build();
+    }
+
+    /* Ends the session of the current request. */
+    private void invalidateIfActive(HttpSession session) {
+        try {
+            session.invalidate();
+        } catch (IllegalStateException e) {
+            log.debug("Session was already invalidated by another request");
+        }
     }
 
 }
