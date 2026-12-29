@@ -648,7 +648,7 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "OWNER")
     void editListing_AuthorizedOwner_ReturnsOk() throws Exception {
         Listing updatedListing = createTestListing(10, "Updated Apartment", ListingStatus.PENDING);
-        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class))).thenReturn(updatedListing);
+        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class), any())).thenReturn(updatedListing);
 
         mockMvc.perform(post("/listings/edit/10")
                         .with(csrf())
@@ -664,7 +664,7 @@ class ListingControllerWebMvcTest {
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.title").value("Updated Apartment"));
 
-        verify(listingApplicationService).editListing(eq(10), any(ListingCreateDTO.class));
+        verify(listingApplicationService).editListing(eq(10), any(ListingCreateDTO.class), any());
     }
 
     @Test
@@ -717,7 +717,7 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "ADMIN")
     void editListing_AuthorizedAdmin_ReturnsOk() throws Exception {
         Listing updatedListing = createTestListing(10, "Admin Edited Apartment", ListingStatus.APPROVED);
-        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class))).thenReturn(updatedListing);
+        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class), any())).thenReturn(updatedListing);
 
         mockMvc.perform(post("/listings/edit/10")
                         .with(csrf())
@@ -733,14 +733,14 @@ class ListingControllerWebMvcTest {
                 .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.title").value("Admin Edited Apartment"));
 
-        verify(listingApplicationService).editListing(eq(10), any(ListingCreateDTO.class));
+        verify(listingApplicationService).editListing(eq(10), any(ListingCreateDTO.class), any());
     }
 
     @Test
     @DisplayName("POST /listings/edit/{id} with a stale version returns 409 Conflict")
     @WithMockUser(authorities = "OWNER")
     void editListing_StaleVersion_ReturnsConflict() throws Exception {
-        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class)))
+        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class), any()))
                 .thenThrow(new OptimisticLockingFailureException("Listing changed"));
 
         mockMvc.perform(post("/listings/edit/10")
@@ -763,7 +763,7 @@ class ListingControllerWebMvcTest {
     @DisplayName("POST /listings/edit/{id} by non-owner returns 403 Forbidden")
     @WithMockUser(authorities = "OWNER")
     void editListing_NonOwner_ReturnsForbidden() throws Exception {
-        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class)))
+        when(listingApplicationService.editListing(eq(10), any(ListingCreateDTO.class), any()))
                 .thenThrow(new org.springframework.security.access.AccessDeniedException("Not owner of this listing"));
 
         mockMvc.perform(post("/listings/edit/10")

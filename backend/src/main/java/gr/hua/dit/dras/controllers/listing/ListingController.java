@@ -184,22 +184,14 @@ public class ListingController {
         listing.setBedrooms(listingDTO.getBedrooms());
         listing.setBathrooms(listingDTO.getBathrooms());
 
-        List<String> combinedImages = new java.util.ArrayList<>();
-        combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
-
-        int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
+        /* A new listing has no stored photos yet. Any path in the request would belong
+           to another listing, so only uploaded files are used. */
         List<String> newImages = List.of();
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
             newImages = imageStorageService.storeImages(
-                    listingDTO.getImageFiles(), listingSlots);
-            combinedImages.addAll(newImages);
+                    listingDTO.getImageFiles(), MAX_IMAGES_PER_LISTING);
         }
-        if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
-            combinedImages = new java.util.ArrayList<>(
-                    combinedImages.subList(0, MAX_IMAGES_PER_LISTING));
-        }
-        listing.setImages(combinedImages);
-        listingDTO.setImages(combinedImages);
+        listing.setImages(new java.util.ArrayList<>(newImages));
 
         try {
             listingApplicationService.createListing(
@@ -228,25 +220,19 @@ public class ListingController {
             ));
         }
 
-        List<String> combinedImages = new java.util.ArrayList<>();
-        combinedImages.addAll(imagePolicy.filterImages(listingDTO.getImages()));
+        /* No paths in the request means that every stored photo is removed. */
+        List<String> keptImages = imagePolicy.filterImages(listingDTO.getImages());
+        listingDTO.setImages(keptImages);
 
-        int listingSlots = Math.max(0, MAX_IMAGES_PER_LISTING - combinedImages.size());
         List<String> newImages = List.of();
         if (listingDTO.getImageFiles() != null && !listingDTO.getImageFiles().isEmpty()) {
             newImages = imageStorageService.storeImages(
-                    listingDTO.getImageFiles(), listingSlots);
-            combinedImages.addAll(newImages);
+                    listingDTO.getImageFiles(), MAX_IMAGES_PER_LISTING - keptImages.size());
         }
-        if (combinedImages.size() > MAX_IMAGES_PER_LISTING) {
-            combinedImages = new java.util.ArrayList<>(
-                    combinedImages.subList(0, MAX_IMAGES_PER_LISTING));
-        }
-        listingDTO.setImages(combinedImages);
 
         Listing updated;
         try {
-            updated = listingApplicationService.editListing(id, listingDTO);
+            updated = listingApplicationService.editListing(id, listingDTO, newImages);
         } catch (RuntimeException e) {
             /* Delete only the new files. The saved listing still uses the others. */
             imageStorageService.deleteImages(newImages);

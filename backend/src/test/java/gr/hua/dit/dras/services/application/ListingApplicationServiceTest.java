@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.HashSet;
 import java.util.List;
@@ -45,6 +46,8 @@ class ListingApplicationServiceTest {
     private EmailService emailService;
     @Mock
     private ListingApplicationRepository listingApplicationRepository;
+    @Mock
+    private ImageStorageService imageStorageService;
 
     @Spy
     private ListingImagePolicy imagePolicy = new ListingImagePolicy(false, "target/test-images");
@@ -472,7 +475,8 @@ class ListingApplicationServiceTest {
         dto.setFloor(3);
         dto.setBedrooms(2);
         dto.setBathrooms(1);
-        dto.setImages(List.of("https://example.com/updated.jpg", "/images/demo/image1.jpg"));
+        testListing.setImages(new ArrayList<>(List.of("/images/kept.jpg", "/images/removed.jpg")));
+        dto.setImages(List.of("https://example.com/updated.jpg", "/images/kept.jpg", "/images/foreign.jpg"));
 
         User adminUser = new User();
         adminUser.setUsername("admin");
@@ -483,14 +487,15 @@ class ListingApplicationServiceTest {
         when(listingService.updateListing(testListing)).thenReturn(testListing);
         when(userService.getAdminUsers()).thenReturn(List.of(adminUser));
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of("/images/new.jpg"));
 
         assertThat(updated).isEqualTo(testListing);
         assertThat(testListing.getTitle()).isEqualTo("Updated Title");
         assertThat(testListing.getSubtitle()).isEqualTo("Updated Subtitle");
         assertThat(testListing.getPrice()).isEqualTo(750);
         assertThat(testListing.getStatus()).isEqualTo(ListingStatus.PENDING);
-        assertThat(testListing.getImages()).containsExactly("/images/demo/image1.jpg");
+        assertThat(testListing.getImages()).containsExactly("/images/kept.jpg", "/images/new.jpg");
+        verify(imageStorageService).deleteImages(List.of("/images/removed.jpg"));
 
         verify(listingService).validateListingModificationRights(testListing, testUser);
         verify(listingService).updateListing(testListing);
@@ -509,7 +514,7 @@ class ListingApplicationServiceTest {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(testUser));
         when(listingService.getListing(100)).thenReturn(testListing);
 
-        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto))
+        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto, List.of()))
                 .isInstanceOf(OptimisticLockingFailureException.class);
 
         verify(listingService, never()).updateListing(any());
@@ -532,7 +537,7 @@ class ListingApplicationServiceTest {
         when(userService.getCurrentUserOptional()).thenReturn(Optional.of(adminUser));
         when(listingService.getListing(100)).thenReturn(testListing);
 
-        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto))
+        assertThatThrownBy(() -> listingApplicationService.editListing(100, dto, List.of()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("external source and cannot be edited");
 
@@ -559,7 +564,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getTitle()).isEqualTo("Fresh Title");
         verify(listingService).updateListing(testListing);
@@ -583,7 +588,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getStatus()).isEqualTo(ListingStatus.PENDING);
         verify(emailService, never()).sendEmailNotification(any(), any(), any(), eq("listingResubmittedAdmin"));
@@ -611,7 +616,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getStatus()).isEqualTo(ListingStatus.REJECTED);
         verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
@@ -639,7 +644,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getStatus()).isEqualTo(ListingStatus.APPROVED);
         verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());
@@ -663,7 +668,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getStatus()).isEqualTo(ListingStatus.PENDING);
         verify(emailService, never()).sendEmailNotification(any(), any(), any(), eq("listingResubmittedAdmin"));
@@ -691,7 +696,7 @@ class ListingApplicationServiceTest {
         when(listingService.getListing(100)).thenReturn(testListing);
         when(listingService.updateListing(testListing)).thenReturn(testListing);
 
-        Listing updated = listingApplicationService.editListing(100, dto);
+        Listing updated = listingApplicationService.editListing(100, dto, List.of());
 
         assertThat(updated.getStatus()).isEqualTo(ListingStatus.DISABLED);
         verify(emailService, never()).sendEmailNotification(any(), any(), any(), any());

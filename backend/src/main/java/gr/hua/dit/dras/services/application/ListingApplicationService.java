@@ -174,7 +174,13 @@ public class ListingApplicationService {
         );
     }
 
-    public Listing editListing(Integer listingId, ListingCreateDTO dto) {
+    /**
+     * Updates a listing from the submitted form.
+     *
+     * @param newImages paths of the files stored for this request. Paths in the form
+     *                  itself come from the client and are only used to keep photos.
+     */
+    public Listing editListing(Integer listingId, ListingCreateDTO dto, List<String> newImages) {
         User user = requireUser();
         Listing listing = requireListing(listingId);
 
@@ -217,7 +223,11 @@ public class ListingApplicationService {
         listing.setBedrooms(dto.getBedrooms());
         listing.setBathrooms(dto.getBathrooms());
         if (dto.getImages() != null) {
-            listing.setImages(new ArrayList<>(imagePolicy.filterImages(dto.getImages())));
+            /* Drop paths that are not already on this listing. */
+            List<String> images = new ArrayList<>(imagePolicy.filterImages(dto.getImages()));
+            images.retainAll(previousImages);
+            images.addAll(newImages);
+            listing.setImages(images);
         }
 
         /*

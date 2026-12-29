@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -101,20 +102,30 @@ class ListingControllerTest {
         verify(priceSuggestionService, never()).suggestPrice(any());
     }
 
-    private ListingCreateDTO dtoWithNewImage() {
+    private ListingCreateDTO dtoWithNewImage(int freeSlots) {
         ListingCreateDTO dto = new ListingCreateDTO();
         dto.setImages(List.of("/images/existing.jpg"));
         dto.setImageFiles(List.of(
                 new MockMultipartFile("imageFiles", "new.jpg", "image/jpeg", new byte[] {1})));
-        when(imageStorageService.storeImages(dto.getImageFiles(), 9))
+        when(imageStorageService.storeImages(dto.getImageFiles(), freeSlots))
                 .thenReturn(List.of("/images/new.jpg"));
         return dto;
     }
 
     @Test
+    @DisplayName("Should use only uploaded files as the images of a new listing")
+    void testSaveListingIgnoresSubmittedImagePaths() {
+        listingController.saveListing(dtoWithNewImage(10), bindingResult, null, null, null);
+
+        ArgumentCaptor<Listing> created = ArgumentCaptor.forClass(Listing.class);
+        verify(listingApplicationService).createListing(created.capture(), any(), any(), any());
+        assertThat(created.getValue().getImages()).containsExactly("/images/new.jpg");
+    }
+
+    @Test
     @DisplayName("Should delete only newly stored images when creating a listing fails")
     void testSaveListingFailureDeletesNewImages() {
-        ListingCreateDTO dto = dtoWithNewImage();
+        ListingCreateDTO dto = dtoWithNewImage(10);
         IllegalStateException failure = new IllegalStateException("Invalid phone number format.");
         doThrow(failure).when(listingApplicationService)
                 .createListing(any(Listing.class), any(), any(), any());
@@ -128,9 +139,9 @@ class ListingControllerTest {
     @Test
     @DisplayName("Should delete only newly stored images when editing a listing fails")
     void testEditListingFailureDeletesNewImages() {
-        ListingCreateDTO dto = dtoWithNewImage();
+        ListingCreateDTO dto = dtoWithNewImage(9);
         OptimisticLockingFailureException failure = new OptimisticLockingFailureException("conflict");
-        when(listingApplicationService.editListing(100, dto)).thenThrow(failure);
+        when(listingApplicationService.editListing(100, dto, List.of("/images/new.jpg"))).thenThrow(failure);
 
         assertThatThrownBy(() -> listingController.editListing(100, dto, bindingResult))
                 .isSameAs(failure);
@@ -141,12 +152,13 @@ class ListingControllerTest {
     @Test
     @DisplayName("Should keep newly stored images when saving succeeds")
     void testSaveAndEditSuccessKeepNewImages() {
-        ListingCreateDTO dto = dtoWithNewImage();
+        ListingCreateDTO dto = dtoWithNewImage(10);
         assertThat(listingController.saveListing(dto, bindingResult, null, null, null).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 
-        ListingCreateDTO editDto = dtoWithNewImage();
-        when(listingApplicationService.editListing(100, editDto)).thenReturn(new Listing());
+        ListingCreateDTO editDto = dtoWithNewImage(9);
+        when(listingApplicationService.editListing(100, editDto, List.of("/images/new.jpg")))
+                .thenReturn(new Listing());
         assertThat(listingController.editListing(100, editDto, bindingResult).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 
