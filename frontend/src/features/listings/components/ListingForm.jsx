@@ -3,7 +3,7 @@ import { useNavigate, useParams, useLocation, Link } from 'react-router-dom';
 import { AlertCircle, Lock, UploadCloud, X, Check, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../../auth';
 import apiClient from '../../../shared/api/client';
-import { LISTING_CONSTRAINTS, PROPERTY_TYPE_OPTIONS } from '../models/listing';
+import { getSubmittedImages, LISTING_CONSTRAINTS, PROPERTY_TYPE_OPTIONS } from '../models/listing';
 import { OWNER_CONSTRAINTS } from '../../owners/models/owner';
 import PriceSuggestionWidget from './PriceSuggestionWidget';
 import { getImageUrl, getListingImageFallback, prepareImageForUpload } from '../../../shared/utils/imageUtils';
@@ -89,6 +89,8 @@ export default function ListingForm() {
   const [errorDetails, setErrorDetails] = useState([]);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(isEditMode);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [unauthorized, setUnauthorized] = useState(false);
   const [isRented, setIsRented] = useState(false);
   const [isExternal, setIsExternal] = useState(false);
@@ -110,6 +112,7 @@ export default function ListingForm() {
     let active = true;
     setInitialLoading(true);
     // Clear data and errors from any previously loaded listing before the new fetch resolves
+    setLoadFailed(false);
     setUnauthorized(false);
     setError('');
     setErrorDetails([]);
@@ -176,18 +179,21 @@ export default function ListingForm() {
               preview: getImageUrl(path)
             })));
           }
+        } else {
+          setLoadFailed(true);
         }
       })
       .catch((err) => {
         if (!active) return;
-        setError(err.message || 'Failed to load property details for editing.');
+        setLoadFailed(true);
+        setError(err.message || '');
       })
       .finally(() => {
         if (active) setInitialLoading(false);
       });
 
     return () => { active = false; };
-  }, [listingId, isEditMode, user, roles]);
+  }, [listingId, isEditMode, user, roles, loadAttempt]);
 
   /** Clamps a numeric formData field to [min, max] when the input loses focus. */
   const clampField = (field, min, max) => () => {
@@ -301,14 +307,12 @@ export default function ListingForm() {
       formDataPayload.append('phoneNumber', formData.phoneNumber || '');
     }
 
-    // Append retained images and new files. Broken images are not saved.
-    for (const img of images) {
-      if (img.hasError) continue;
-      if ((img.type === 'existing' || img.type === 'url') && img.path) {
-        formDataPayload.append('images', img.path);
-      } else if (img.type === 'file' && img.file) {
-        formDataPayload.append('imageFiles', await prepareImageForUpload(img.file));
-      }
+    const { paths, files } = getSubmittedImages(images);
+    for (const path of paths) {
+      formDataPayload.append('images', path);
+    }
+    for (const file of files) {
+      formDataPayload.append('imageFiles', await prepareImageForUpload(file));
     }
 
     const endpoint = isEditMode ? `/listings/edit/${listingId}` : '/listings/new';
@@ -415,6 +419,29 @@ export default function ListingForm() {
       <div className={styles.container}>
         <div className={styles.card}>
           <p style={{ textAlign: 'center', padding: '2rem' }}>Loading property details...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Saving a form that never loaded would overwrite the listing and delete its photos
+  if (loadFailed) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.card}>
+          <h2 className={styles.title}>Edit Property Listing</h2>
+          <div className={styles.error} role="alert">
+            Failed to load property details for editing.{error && ` ${error}`}
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setLoadAttempt(prev => prev + 1)}
+              className={styles.backActionBtn}
+            >
+              Try again
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -743,8 +770,13 @@ export default function ListingForm() {
                         </span>
                       )}
                       {isBroken ? (
-                        <span className={styles.brokenBadge} title="Image link is broken">
-                          <AlertTriangle size={11} /> Broken Image
+                        <span
+                          className={styles.brokenBadge}
+                          title={item.type === 'existing'
+                            ? 'This photo could not be displayed. It is kept unless you remove it.'
+                            : 'This file could not be read and will not be uploaded.'}
+                        >
+                          <AlertTriangle size={11} /> {item.type === 'existing' ? 'No preview' : 'Broken Image'}
                         </span>
                       ) : null}
                       <button

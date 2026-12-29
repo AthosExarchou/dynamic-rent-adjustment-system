@@ -275,6 +275,26 @@ export function hasAdvancedListingFilters(filter) {
 }
 
 /**
+ * Splits the form's photos into stored paths to keep and new files to upload.
+ *
+ * The backend deletes every stored photo missing from the request, so a stored
+ * photo is kept even when its preview failed to load. A new file that failed to
+ * load is not a usable image and is left out.
+ */
+export function getSubmittedImages(images) {
+  const paths = [];
+  const files = [];
+  for (const image of images) {
+    if (image.type === 'existing' && image.path) {
+      paths.push(image.path);
+    } else if (image.type === 'file' && image.file && !image.hasError) {
+      files.push(image.file);
+    }
+  }
+  return { paths, files };
+}
+
+/**
  * Validation constraints matching the backend entity.
  */
 export const LISTING_CONSTRAINTS = Object.freeze({

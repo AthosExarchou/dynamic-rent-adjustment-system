@@ -6,11 +6,28 @@ import {
   clampFilterValue,
   countActiveListingFilters,
   createListingFilterForm,
+  getSubmittedImages,
   getTodayStr,
   LISTING_FILTER_KEYS,
   readListingFilterParams,
   validateListingFilter,
 } from './listing.js';
+
+test('stored photos are kept when their preview fails, broken new files are not', () => {
+  const goodFile = { name: 'good.jpg' };
+  const brokenFile = { name: 'broken.jpg' };
+
+  assert.deepEqual(getSubmittedImages([
+    { type: 'existing', path: 'images/a.jpg' },
+    { type: 'existing', path: 'images/b.jpg', hasError: true },
+    { type: 'file', file: goodFile },
+    { type: 'file', file: brokenFile, hasError: true },
+  ]), {
+    paths: ['images/a.jpg', 'images/b.jpg'],
+    files: [goodFile],
+  });
+  assert.deepEqual(getSubmittedImages([]), { paths: [], files: [] });
+});
 
 test('URL filter numbers are clamped to backend limits', () => {
   const filter = readListingFilterParams(new URLSearchParams('minPrice=999999&minYear=1700'));
