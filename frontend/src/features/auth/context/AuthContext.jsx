@@ -11,7 +11,8 @@ import apiClient from '../../../shared/api/client';
  * - `isAuthenticated` - True when `user` is loaded and has account access.
  * - `loggedOut`  - True from `logout()` until the next login. False when a session expires.
  * - `login(email, password)` - Authenticates and sets user state.
- * - `logout()`   - Ends session and clears user state.
+ * - `logout()`   - Ends session and clears user state. Throws and keeps the user if the request fails.
+ *                  Pass `{ force: true }` to clear anyway when the server already ended the session.
  * - `hasRole(roleName)` - Check if user has a specific role.
  * - `refreshUser()` - Reload the user state from the server.
  */
@@ -24,6 +25,11 @@ const ACCOUNT_REVOKED_MESSAGE =
 function userHasAccountAccess(user) {
   const roles = user?.roles?.map((r) => (typeof r === 'string' ? r : r.name)) || [];
   return roles.includes('USER') || roles.includes('ADMIN');
+}
+
+/* True when the server says there is no usable session. Network and 5xx errors say nothing about it. */
+function isSessionEnded(error) {
+  return error?.status === 401 || error?.code === 'ACCOUNT_DISABLED';
 }
 
 export function AuthProvider({ children }) {
@@ -75,7 +81,9 @@ export function AuthProvider({ children }) {
       if (err?.code === 'ACCOUNT_DISABLED') {
         setAccountRevokedMessage(err.message || ACCOUNT_REVOKED_MESSAGE);
       }
-      setUser(null);
+      if (isSessionEnded(err)) {
+        setUser(null);
+      }
     } finally {
       if (!signal?.aborted) {
         setIsLoading(false);
@@ -133,13 +141,16 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async ({ force = false } = {}) => {
     // Set before the request, because an expired session clears the user during it
     setLoggedOut(true);
     try {
       await apiClient('/auth/logout', { method: 'POST' });
-    } catch {
-      /* Proceed with client-side cleanup regardless */
+    } catch (err) {
+      if (!force && !isSessionEnded(err)) {
+        setLoggedOut(false);
+        throw new Error('Sign out failed. You are still signed in. Try again.');
+      }
     }
     try {
       if (user?.id) {

@@ -3,14 +3,20 @@ import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Home, Building2, Key, CheckSquare, Users, Info, MessageSquare, X, Search, Heart, TrendingUp, Activity, FileText, LogOut } from 'lucide-react';
 import { useAuth } from '../../features/auth';
 import { useFavourites } from '../../features/favourites';
+import { useToast } from '../components/Toast';
 import styles from './Sidebar.module.css';
 
 export default function Sidebar({ isOpen, onClose }) {
   const { roles, isAuthenticated, logout } = useAuth();
   const { favouriteCount, guestFavouritesPending } = useFavourites();
-  const handleLogout = () => {
+  const toast = useToast();
+  const handleLogout = async () => {
     onClose();
-    logout();
+    try {
+      await logout();
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
   const navigate = useNavigate();
   const location = useLocation();

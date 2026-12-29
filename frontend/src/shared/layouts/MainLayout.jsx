@@ -54,9 +54,13 @@ export default function MainLayout() {
   }, []);
 
   const handleLogout = async () => {
-    await logout();
     setIsDropdownOpen(false);
-    navigate('/');
+    try {
+      await logout();
+      navigate('/');
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   const toggleTheme = () => {

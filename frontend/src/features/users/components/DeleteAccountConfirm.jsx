@@ -34,7 +34,7 @@ export default function DeleteAccountConfirm() {
         body: new URLSearchParams(payload).toString()
       });
       toast.success('Your account has been permanently deleted.');
-      await logout();
+      await logout({ force: true });
       navigate('/');
     } catch (err) {
       const errorMsg = err.message || 'Failed to delete account. Incorrect password.';

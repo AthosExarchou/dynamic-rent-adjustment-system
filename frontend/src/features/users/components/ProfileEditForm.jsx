@@ -55,12 +55,14 @@ export default function ProfileEditForm() {
         }).toString()
       });
       if (res?.requiresLogin || !hasRole('ADMIN')) {
-        if (logout) await logout();
+        if (logout)
+          await logout({ force: true });
         toast.success(res?.message || 'Profile details updated, please log in again.');
         navigate('/login');
         return;
       }
-      if (refreshUser) await refreshUser();
+      if (refreshUser)
+        await refreshUser();
       toast.success('Profile details updated successfully.');
       navigate('/profile');
     } catch (err) {
