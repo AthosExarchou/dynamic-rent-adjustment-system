@@ -12,9 +12,13 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
@@ -27,6 +31,14 @@ public class ImageStorageService {
 
     public static final int MAX_IMAGE_DIMENSION = 1400;
     public static final float JPEG_COMPRESSION_QUALITY = 0.82f;
+
+    /* Leaves room for 24-megapixel photos. The browser shrinks larger ones before upload. */
+    private static final long MAX_SOURCE_PIXELS = 25_000_000L;
+    private static final int MAX_JPEG_SCANS = 30;
+    private static final int JPEG_START_OF_SCAN = 0xDA;
+    private static final int JPEG_END_OF_IMAGE = 0xD9;
+
+    private static final Set<String> DECODED_FORMATS = Set.of("jpeg", "png");
 
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif");
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
@@ -104,8 +116,10 @@ public class ImageStorageService {
         }
 
         BufferedImage source;
-        try (InputStream is = file.getInputStream()) {
-            source = ImageIO.read(is);
+        try {
+            source = decode(file);
+        } catch (ImageRejectedException e) {
+            throw e;
         } catch (Exception e) {
             log.warn("ImageIO failed to parse {}, falling back to direct copy: {}", file.getOriginalFilename(), e.getMessage());
             try (InputStream is = file.getInputStream()) {
@@ -156,6 +170,90 @@ public class ImageStorageService {
             writeCompressedJpeg(resized, destination);
         } else {
             ImageIO.write(resized, "png", destination.toFile());
+        }
+    }
+
+    /**
+     * Decodes an upload with bounded memory and time. A file of a few hundred kilobytes can
+     * declare hundreds of megapixels or thousands of scans, so both are checked before any
+     * pixels are read, and large photos are read at reduced resolution.
+     *
+     * @return the decoded image, or null if the content is not a JPEG or PNG
+     */
+    private BufferedImage decode(MultipartFile file) throws IOException {
+        try (InputStream is = file.getInputStream();
+             ImageInputStream input = ImageIO.createImageInputStream(is)) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                return null;
+            }
+
+            ImageReader reader = readers.next();
+            try {
+                /* Other formats are not decoded. A TIFF can hold a JPEG that skips the scan limit. */
+                String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                if (!DECODED_FORMATS.contains(format)) {
+                    return null;
+                }
+
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if ((long) width * height > MAX_SOURCE_PIXELS) {
+                    throw new ImageRejectedException("Image is " + width + "x" + height
+                            + " pixels, above the limit of " + MAX_SOURCE_PIXELS + " pixels");
+                }
+                if (format.equals("jpeg") && countJpegScans(file) > MAX_JPEG_SCANS) {
+                    throw new ImageRejectedException("JPEG has more than " + MAX_JPEG_SCANS + " scans");
+                }
+
+                /* Keeps every n-th pixel. The result is at least MAX_IMAGE_DIMENSION wide or high. */
+                int step = Math.max(1, Math.ceilDiv(Math.max(width, height), 2 * MAX_IMAGE_DIMENSION));
+                ImageReadParam param = reader.getDefaultReadParam();
+                param.setSourceSubsampling(step, step, 0, 0);
+
+                return reader.read(0, param);
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    /* Counts the scans of a JPEG by its markers, up to one above the limit. */
+    private static int countJpegScans(MultipartFile file) throws IOException {
+        try (InputStream in = new BufferedInputStream(file.getInputStream())) {
+            int scans = 0;
+            int current = in.read();
+            while (current != -1 && scans <= MAX_JPEG_SCANS) {
+                if (current == 0xFF) {
+                    int marker = in.read();
+                    while (marker == 0xFF) {
+                        marker = in.read(); // padding before a marker
+                    }
+
+                    if (marker == JPEG_START_OF_SCAN) {
+                        scans++;
+                    } else if (marker == JPEG_END_OF_IMAGE && scans > 0) {
+                        break; // before any scan, it only ends a leading block of tables
+                    }
+
+                    /* Skip segment contents, which may hold a thumbnail with its own markers.
+                       Markers below 0xC0 and from 0xD0 to 0xD9 have no contents. */
+                    if (marker >= 0xC0 && (marker < 0xD0 || marker > 0xD9)) {
+                        int length = (in.read() << 8) | in.read();
+                        in.skipNBytes(Math.max(0, length - 2));
+                    }
+                }
+                current = in.read();
+            }
+            return scans;
+        }
+    }
+
+    /* Unlike other failures, the original file is not stored either */
+    private static final class ImageRejectedException extends IOException {
+        ImageRejectedException(String message) {
+            super(message);
         }
     }
 
