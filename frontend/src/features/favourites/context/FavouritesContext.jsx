@@ -282,32 +282,6 @@ export function FavouritesProvider({ children }) {
     }
   }, [isAuthenticated, user?.id, toast]);
 
-  // Remove favourite explicitly
-  const removeFavourite = useCallback(async (listingId) => {
-    if (!listingId) return;
-    const numId = Number(listingId);
-    setFavouriteIds(prev => {
-      const nextIds = prev.filter(id => Number(id) !== numId);
-      if (isAuthenticated && user?.id) {
-        setUserFavouriteIds(user.id, nextIds);
-      } else {
-        updateGuestFavourite(numId, false);
-      }
-      return nextIds;
-    });
-
-    setFavourites(prev => prev.filter(item => Number(item.id) !== numId));
-
-    if (isAuthenticated) {
-      try {
-        await apiClient(`/favourites/${numId}`, { method: 'DELETE' });
-      } catch (err) {
-        console.error('Failed to remove favourite on server', err);
-        toast.error(err.message || 'Failed to remove favourite.');
-      }
-    }
-  }, [isAuthenticated, user?.id, toast]);
-
   // Clear all favourites across state, storage, and server
   const clearAllFavourites = useCallback(async () => {
     const idsToDelete = [...favouriteIds];
@@ -391,7 +365,6 @@ export function FavouritesProvider({ children }) {
     favourites,
     isFavourite,
     toggleFavourite,
-    removeFavourite,
     clearAllFavourites,
     fetchFavourites,
     favouriteCount: favouriteIds.length,
@@ -407,7 +380,6 @@ export function FavouritesProvider({ children }) {
     favourites,
     isFavourite,
     toggleFavourite,
-    removeFavourite,
     clearAllFavourites,
     fetchFavourites,
     loading,
