@@ -92,9 +92,10 @@ pipeline {
             junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/TEST-*.xml'
         }
         failure {
-            // Actively stop the stack if a deployment fails midway to avoid zombie containers
-            echo 'Pipeline failed. Tearing down broken deployment stack...'
-            sh "${env.DOCKER_COMPOSE_CMD ?: 'docker compose'} down --remove-orphans || true"
+            // Do not stop the stack here. This block also runs when tests, lint or a build fail.
+            echo 'Pipeline failed. Containers are left as they are.'
+            sh "${env.DOCKER_COMPOSE_CMD} logs > docker_deployment.log 2>&1 || true"
+            archiveArtifacts artifacts: 'docker_deployment.log', allowEmptyArchive: true
         }
         success {
             echo 'Deployment successful.'
