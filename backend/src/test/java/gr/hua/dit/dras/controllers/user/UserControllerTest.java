@@ -2,6 +2,7 @@ package gr.hua.dit.dras.controllers.user;
 
 import gr.hua.dit.dras.dto.AccountDeletionRequest;
 import gr.hua.dit.dras.dto.UserEditRequest;
+import gr.hua.dit.dras.dto.UserRegistrationRequest;
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.repositories.RoleRepository;
@@ -13,6 +14,7 @@ import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -66,40 +68,55 @@ public class UserControllerTest {
         user.setPassword("Valid123!@#");
     }
 
+    private UserRegistrationRequest registrationRequest(String email) {
+        UserRegistrationRequest request = new UserRegistrationRequest();
+        request.setUsername("testuser");
+        request.setEmail(email);
+        request.setPassword("Valid123!@#");
+        return request;
+    }
+
     @Test
     void saveUser_Success() {
-        when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.empty());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.empty());
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.empty());
         when(bindingResult.hasErrors()).thenReturn(false);
-        when(userService.saveUser(user)).thenReturn(1);
 
-        ResponseEntity<?> response = userController.saveUser(user, bindingResult);
+        ResponseEntity<?> response = userController.saveUser(
+                registrationRequest("test@example.com"), bindingResult);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(emailService).sendWelcomeEmail("test@example.com", user);
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userService).saveUser(saved.capture());
+        assertEquals("testuser", saved.getValue().getUsername());
+        assertEquals("test@example.com", saved.getValue().getEmail());
+        assertEquals("Valid123!@#", saved.getValue().getPassword());
+        verify(emailService).sendWelcomeEmail("test@example.com", saved.getValue());
     }
 
     @Test
     void saveUser_NormalizesEmail() {
-        user.setEmail("  Test@Example.COM  ");
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.empty());
         when(bindingResult.hasErrors()).thenReturn(false);
-        when(userService.saveUser(user)).thenReturn(1);
 
-        ResponseEntity<?> response = userController.saveUser(user, bindingResult);
+        ResponseEntity<?> response = userController.saveUser(
+                registrationRequest("  Test@Example.COM  "), bindingResult);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertEquals("test@example.com", user.getEmail());
-        verify(emailService).sendWelcomeEmail("test@example.com", user);
+        ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+        verify(userService).saveUser(saved.capture());
+        assertEquals("test@example.com", saved.getValue().getEmail());
+        verify(emailService).sendWelcomeEmail("test@example.com", saved.getValue());
     }
 
     @Test
     void saveUser_EmailAlreadyExists() {
-        when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.empty());
-        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(new User()));
+        when(userRepository.findByUsername("testuser")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(new User()));
 
-        ResponseEntity<?> response = userController.saveUser(user, bindingResult);
+        ResponseEntity<?> response = userController.saveUser(
+                registrationRequest("test@example.com"), bindingResult);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(userService, never()).saveUser(any());

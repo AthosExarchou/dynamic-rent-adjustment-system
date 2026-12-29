@@ -4,6 +4,7 @@ package gr.hua.dit.dras.controllers.user;
 import gr.hua.dit.dras.dto.AccountDeletionRequest;
 import gr.hua.dit.dras.dto.UserEditRequest;
 import gr.hua.dit.dras.dto.UserDTO;
+import gr.hua.dit.dras.dto.UserRegistrationRequest;
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
 import gr.hua.dit.dras.entities.Owner;
@@ -72,7 +73,7 @@ public class UserController {
     @PostMapping("/saveUser")
     @ResponseBody
     public ResponseEntity<?> saveUser(
-            @Valid @ModelAttribute User user,
+            @Valid @ModelAttribute UserRegistrationRequest request,
             BindingResult bindingResult
     ) {
         if (bindingResult.hasErrors()) {
@@ -81,7 +82,11 @@ public class UserController {
             );
         }
 
-        user.setEmail(EmailNormalizer.normalize(user.getEmail()));
+        User user = new User(
+                request.getUsername(),
+                EmailNormalizer.normalize(request.getEmail()),
+                request.getPassword()
+        );
 
         if (userRepository.findByUsername(user.getUsername()).isPresent()
                 || userRepository.findByEmail(user.getEmail()).isPresent()) {
