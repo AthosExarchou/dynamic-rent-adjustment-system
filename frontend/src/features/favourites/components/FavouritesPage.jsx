@@ -58,6 +58,7 @@ export default function FavouritesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [platformAvgPricePerM2, setPlatformAvgPricePerM2] = useState(null);
 
   // Owners can rent other owners' properties; only admins and the listing's
@@ -185,11 +186,14 @@ export default function FavouritesPage() {
 
   const confirmClearAll = async () => {
     setShowClearAllConfirm(false);
+    setClearing(true);
     try {
       await clearAllFavourites();
       toast.success('All properties removed from favourites.');
     } catch (err) {
       toast.error(err.message || 'Failed to remove all favourites.');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -299,9 +303,11 @@ export default function FavouritesPage() {
               type="button"
               onClick={handleClearAll}
               className={styles.clearAllBtn}
+              disabled={clearing}
+              aria-busy={clearing}
               title="Remove all favourites"
             >
-              <Trash2 size={16} /> Clear All
+              <Trash2 size={16} /> {clearing ? 'Clearing...' : 'Clear All'}
             </button>
           </div>
         </div>

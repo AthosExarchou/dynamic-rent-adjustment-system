@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Users, Search, Filter, Check, X, SlidersHorizontal, ChevronDown, ChevronUp, Calendar, UserCheck, Pencil, Trash2, UserRoundX, UserRoundCheck, ShieldCheck, Hash, User, Mail, Settings } from 'lucide-react';
+import { Users, Search, Filter, Check, X, SlidersHorizontal, ChevronDown, ChevronUp, Calendar, UserCheck, Pencil, Trash2, UserRoundX, UserRoundCheck, ShieldCheck, Hash, User, Mail, Settings, LoaderCircle } from 'lucide-react';
 import apiClient from '../../../shared/api/client';
 import { useToast } from '../../../shared/components/Toast';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
@@ -90,7 +90,11 @@ export default function UserManagement() {
   const [error, setError] = useState(null);
   const [userToDelete, setUserToDelete] = useState(null);
   const [userToDisable, setUserToDisable] = useState(null);
+  // Running action per user id: 'delete' or the name of the role being changed
+  const [pendingActions, setPendingActions] = useState({});
   const toast = useToast();
+
+  const setPendingAction = (id, action) => setPendingActions(prev => ({ ...prev, [id]: action }));
 
   const todayStr = getTodayStr();
 
@@ -216,28 +220,34 @@ export default function UserManagement() {
 
   const handleAddRole = async (userId, roleId, successMessage) => {
     const role = roles.find(r => r.id === roleId);
+    setPendingAction(userId, role?.name);
     try {
       await apiClient(`/user/role/add/${userId}/${roleId}`, { method: 'POST' });
       toast.success(successMessage || `Role ${role?.name || ''} added successfully.`);
-      fetchUsersAndRoles();
+      await fetchUsersAndRoles();
     } catch (err) {
       if (err.message && err.message.includes('PROFILE_REQUIRED')) {
          setCreatingProfileFor({ userId, roleType: role.name });
       } else {
          toast.error(err.message || 'Failed to add role. Please try again.');
-         fetchUsersAndRoles();
+         await fetchUsersAndRoles();
       }
+    } finally {
+      setPendingAction(userId, null);
     }
   };
 
   const handleRemoveRole = async (userId, roleId, successMessage) => {
+    setPendingAction(userId, roles.find(r => r.id === roleId)?.name);
     try {
       await apiClient(`/user/role/delete/${userId}/${roleId}`, { method: 'POST' });
       toast.success(successMessage || 'Role removed successfully.');
-      fetchUsersAndRoles();
+      await fetchUsersAndRoles();
     } catch (err) {
       toast.error(err.message || 'Failed to remove role.');
-      fetchUsersAndRoles();
+      await fetchUsersAndRoles();
+    } finally {
+      setPendingAction(userId, null);
     }
   };
 
@@ -269,12 +279,15 @@ export default function UserManagement() {
     if (!userToDelete) return;
     const targetUserId = userToDelete;
     setUserToDelete(null);
+    setPendingAction(targetUserId, 'delete');
     try {
       await apiClient(`/user/delete/${targetUserId}`, { method: 'POST' });
       toast.success('User deleted successfully.');
-      fetchUsersAndRoles();
+      await fetchUsersAndRoles();
     } catch (err) {
       toast.error(err.message || 'Failed to delete user.');
+    } finally {
+      setPendingAction(targetUserId, null);
     }
   };
 
@@ -550,6 +563,7 @@ export default function UserManagement() {
                           type="button"
                           onClick={() => setEditingUser(u)}
                           className={styles.editBtn}
+                          disabled={Boolean(pendingActions[u.id])}
                           title={`Edit ${u.username}`}
                           aria-label={`Edit ${u.username}`}
                         >
@@ -563,9 +577,11 @@ export default function UserManagement() {
                               type="button"
                               onClick={() => handleRemoveRole(u.id, r.id)}
                               className={styles.removeBtn}
+                              disabled={Boolean(pendingActions[u.id])}
+                              aria-busy={pendingActions[u.id] === r.name}
                               title={`Remove the ${r.name} role`}
                             >
-                              - {r.name}
+                              {pendingActions[u.id] === r.name ? 'Removing...' : `- ${r.name}`}
                             </button>
                           ) : (
                             <button
@@ -573,9 +589,11 @@ export default function UserManagement() {
                               type="button"
                               onClick={() => handleAddRole(u.id, r.id)}
                               className={styles.addBtn}
+                              disabled={Boolean(pendingActions[u.id])}
+                              aria-busy={pendingActions[u.id] === r.name}
                               title={`Add the ${r.name} role`}
                             >
-                              + {r.name}
+                              {pendingActions[u.id] === r.name ? 'Adding...' : `+ ${r.name}`}
                             </button>
                           );
                         })}
@@ -584,28 +602,40 @@ export default function UserManagement() {
                             type="button"
                             onClick={() => setUserToDisable(u)}
                             className={styles.disableAccountBtn}
+                            disabled={Boolean(pendingActions[u.id])}
+                            aria-busy={pendingActions[u.id] === 'USER'}
                             title={`Disable ${u.username} by removing the USER role`}
                           >
-                            <UserRoundX size={15} />
+                            {pendingActions[u.id] === 'USER'
+                              ? <LoaderCircle size={15} className={styles.spinning} />
+                              : <UserRoundX size={15} />}
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleEnableAccount(u.id)}
                             className={styles.addBtn}
+                            disabled={Boolean(pendingActions[u.id])}
+                            aria-busy={pendingActions[u.id] === 'USER'}
                             title={`Restore ${u.username} by adding the USER role`}
                           >
-                            <UserRoundCheck size={15} />
+                            {pendingActions[u.id] === 'USER'
+                              ? <LoaderCircle size={15} className={styles.spinning} />
+                              : <UserRoundCheck size={15} />}
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => confirmDeleteUser(u.id)}
                           className={styles.delBtn}
+                          disabled={Boolean(pendingActions[u.id])}
+                          aria-busy={pendingActions[u.id] === 'delete'}
                           title={`Delete ${u.username}`}
                           aria-label={`Delete ${u.username}`}
                         >
-                          <Trash2 size={15} />
+                          {pendingActions[u.id] === 'delete'
+                            ? <LoaderCircle size={15} className={styles.spinning} />
+                            : <Trash2 size={15} />}
                         </button>
                       </>
                     ) : (

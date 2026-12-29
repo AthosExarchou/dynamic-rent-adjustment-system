@@ -594,12 +594,26 @@
   justify-content: center;
 }
 
+.addBtn:disabled, .removeBtn:disabled, .delBtn:disabled, .editBtn:disabled, .disableAccountBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.spinning {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .addBtn {
   background-color: rgba(16, 185, 129, 0.1);
   color: var(--color-success);
   border-color: rgba(16, 185, 129, 0.2);
 }
-.addBtn:hover {
+.addBtn:hover:not(:disabled) {
   background-color: var(--color-success);
   color: white;
   transform: translateY(-1px);
@@ -611,7 +625,7 @@
   color: var(--color-warning);
   border-color: rgba(245, 158, 11, 0.2);
 }
-.removeBtn:hover {
+.removeBtn:hover:not(:disabled) {
   background-color: var(--color-warning);
   color: white;
   transform: translateY(-1px);
@@ -631,7 +645,7 @@
   color: var(--color-danger);
   border-color: rgba(239, 68, 68, 0.27);
 }
-.disableAccountBtn:hover {
+.disableAccountBtn:hover:not(:disabled) {
   background-color: var(--color-danger);
   color: white;
   transform: translateY(-1px);
@@ -656,7 +670,7 @@
   color: var(--color-danger);
 }
 
-.delBtn:hover {
+.delBtn:hover:not(:disabled) {
   background-color: var(--color-danger);
   color: white;
   transform: translateY(-1px);
@@ -669,7 +683,7 @@
   color: var(--color-primary-600);
   border-color: rgba(99, 102, 241, 0.2);
 }
-.editBtn:hover {
+.editBtn:hover:not(:disabled) {
   background-color: var(--color-primary-600);
   color: white;
   transform: translateY(-1px);

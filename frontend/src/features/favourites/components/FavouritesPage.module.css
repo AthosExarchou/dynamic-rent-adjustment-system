@@ -370,6 +370,11 @@
   background-color: rgba(239, 68, 68, 0.25);
 }
 
+.clearAllBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Listings Grid */
 .grid {
   display: grid;

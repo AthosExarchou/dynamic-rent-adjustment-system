@@ -47,7 +47,10 @@ export default function MyListings() {
   const [error, setError] = useState(null);
   const [listingToDelete, setListingToDelete] = useState(null);
   const [listingToToggle, setListingToToggle] = useState(null);
-  const [actionLoading, setActionLoading] = useState(null);
+  // Running action per listing id, so actions on several listings can overlap
+  const [pendingActions, setPendingActions] = useState({});
+
+  const setPendingAction = (id, action) => setPendingActions(prev => ({ ...prev, [id]: action }));
 
   // Filter params drive the request, page changes must not refetch the list
   const filterParamsString = useMemo(() => {
@@ -176,12 +179,15 @@ export default function MyListings() {
     if (!listingToDelete) return;
     const target = listingToDelete;
     setListingToDelete(null);
+    setPendingAction(target.id, 'delete');
     try {
       await apiClient(`/listings/delete/${target.id}`, { method: 'POST' });
       toast.success('Listing deleted successfully.');
       await fetchMyListings(undefined, requestParamsString);
     } catch (err) {
       toast.error(err.message || 'Failed to delete listing.');
+    } finally {
+      setPendingAction(target.id, null);
     }
   };
 
@@ -193,7 +199,7 @@ export default function MyListings() {
     if (!listingToToggle) return;
     const { id, action } = listingToToggle;
     setListingToToggle(null);
-    setActionLoading(id);
+    setPendingAction(id, action);
     try {
       await apiClient(`/listings/${action}/${id}`, { method: 'POST' });
       toast.success(`Listing ${action === 'disable' ? 'disabled' : 'enabled'} successfully.`);
@@ -201,7 +207,7 @@ export default function MyListings() {
     } catch (err) {
       toast.error(err.message || `Failed to ${action} listing.`);
     } finally {
-      setActionLoading(null);
+      setPendingAction(id, null);
     }
   };
 
@@ -341,10 +347,11 @@ export default function MyListings() {
                     <button
                       onClick={() => confirmToggle(l.id, l.title, 'disable')}
                       className={`${styles.btn} ${styles.btnDisable}`}
-                      disabled={actionLoading === l.id}
+                      disabled={Boolean(pendingActions[l.id])}
+                      aria-busy={pendingActions[l.id] === 'disable'}
                       title="Pause listing (hide from public search)"
                     >
-                      <PowerOff size={16} /> Disable
+                      <PowerOff size={16} /> {pendingActions[l.id] === 'disable' ? 'Disabling...' : 'Disable'}
                     </button>
                   )}
 
@@ -352,20 +359,22 @@ export default function MyListings() {
                     <button
                       onClick={() => confirmToggle(l.id, l.title, 'enable')}
                       className={`${styles.btn} ${styles.btnEnable}`}
-                      disabled={actionLoading === l.id}
+                      disabled={Boolean(pendingActions[l.id])}
+                      aria-busy={pendingActions[l.id] === 'enable'}
                       title="Re-enable listing (publish to public search)"
                     >
-                      <Power size={16} /> Enable
+                      <Power size={16} /> {pendingActions[l.id] === 'enable' ? 'Enabling...' : 'Enable'}
                     </button>
                   )}
 
                   <button
                     onClick={() => confirmDelete(l.id, l.title)}
                     className={`${styles.btn} ${isRented ? styles.btnDisabledAction : styles.btnDanger}`}
-                    disabled={isRented}
+                    disabled={isRented || Boolean(pendingActions[l.id])}
+                    aria-busy={pendingActions[l.id] === 'delete'}
                     title={isRented ? `"${l.title}" is rented. Unassign its tenant from Applications before deleting it.` : "Delete listing"}
                   >
-                    <Trash2 size={16} /> Delete
+                    <Trash2 size={16} /> {pendingActions[l.id] === 'delete' ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </div>
