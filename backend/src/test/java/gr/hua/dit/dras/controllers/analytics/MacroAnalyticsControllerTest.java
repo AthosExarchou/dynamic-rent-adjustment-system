@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.analytics;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.MacroForecastDTO;
 import gr.hua.dit.dras.services.domain.MacroAnalyticsService;
@@ -30,9 +29,6 @@ class MacroAnalyticsControllerTest {
 
     @MockitoBean
     private MacroAnalyticsService macroAnalyticsService;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     private MacroForecastDTO mockForecast;
 

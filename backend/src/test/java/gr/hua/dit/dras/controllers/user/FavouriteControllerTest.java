@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.user;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.entities.Listing;
 import gr.hua.dit.dras.entities.Role;
@@ -48,9 +47,6 @@ class FavouriteControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     private User testUser;
     private Listing testListing;

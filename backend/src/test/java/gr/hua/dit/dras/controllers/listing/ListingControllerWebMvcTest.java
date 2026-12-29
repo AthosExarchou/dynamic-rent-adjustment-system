@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.listing;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.ListingCreateDTO;
 import gr.hua.dit.dras.dto.ListingFilterDTO;
@@ -81,9 +80,6 @@ class ListingControllerWebMvcTest {
 
     @MockitoBean
     private ImageStorageService imageStorageService;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     private Listing createTestListing(Integer id, String title, ListingStatus status) {
         Listing listing = new Listing();

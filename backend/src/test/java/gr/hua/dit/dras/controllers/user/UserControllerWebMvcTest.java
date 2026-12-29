@@ -1,6 +1,5 @@
 package gr.hua.dit.dras.controllers.user;
 
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
@@ -68,9 +67,6 @@ class UserControllerWebMvcTest {
 
     @MockitoBean
     private SessionRegistry sessionRegistry;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     @BeforeEach
     void stubAccountAccessFilter() {

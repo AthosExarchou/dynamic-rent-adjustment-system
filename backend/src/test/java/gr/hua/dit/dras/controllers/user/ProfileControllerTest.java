@@ -2,7 +2,6 @@ package gr.hua.dit.dras.controllers.user;
 
 /* imports */
 import gr.hua.dit.dras.config.AppConfig;
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.entities.Role;
 import gr.hua.dit.dras.entities.User;
@@ -40,9 +39,6 @@ class ProfileControllerTest {
 
     @MockitoBean
     private UserService userService;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     @Test
     @DisplayName("Unauthenticated request to change-password redirects to login")

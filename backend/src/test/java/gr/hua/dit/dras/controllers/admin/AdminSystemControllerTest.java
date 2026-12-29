@@ -1,6 +1,5 @@
 package gr.hua.dit.dras.controllers.admin;
 
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.ExternalCleanupResult;
 import gr.hua.dit.dras.dto.SystemStatusDTO;
@@ -37,9 +36,6 @@ class AdminSystemControllerTest {
 
     @MockitoBean
     private ExternalListingCleanupService externalListingCleanupService;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     private SystemStatusDTO mockStatus;
 

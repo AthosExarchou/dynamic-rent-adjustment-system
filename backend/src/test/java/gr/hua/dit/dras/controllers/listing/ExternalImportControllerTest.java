@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.listing;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.services.integration.ExternalListingImportService;
 import org.junit.jupiter.api.DisplayName;
@@ -33,9 +32,6 @@ class ExternalImportControllerTest {
 
     @MockitoBean
     private ExternalListingImportService importService;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     @Test
     @DisplayName("Unauthenticated request to /external-import/listings is redirected to login")

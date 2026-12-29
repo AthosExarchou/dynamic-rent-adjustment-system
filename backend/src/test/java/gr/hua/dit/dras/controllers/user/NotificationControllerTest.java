@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.user;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.dto.NotificationDTO;
 import gr.hua.dit.dras.entities.Role;
@@ -51,9 +50,6 @@ class NotificationControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     @BeforeEach
     void stubAccountAccessFilter() {

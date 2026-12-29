@@ -20,6 +20,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -78,7 +79,6 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
-                                           LoginSuccessHandler successHandler,
                                            @Value("${app.scraper.api-key:}") String scraperApiKey,
                                            @Value("${app.cookie.secure:false}") boolean secureCookies,
                                            ObjectProvider<UserRepository> userRepositoryProvider,
@@ -106,7 +106,7 @@ public class SecurityConfig {
                                 "/listings", "/listings/", "/listings/local", "/listings/filter", "/listings/price-suggestion", "/listings/{id:[0-9]+}",
                                 "/contact/contactus", "/contact/send",
                                 "/privacy", "/about", "/TermsOfService",
-                                "/register", "/saveUser", "/error"
+                                "/login", "/register", "/saveUser", "/error"
                         ).permitAll()
 
                         /* REST Auth Endpoints */
@@ -155,10 +155,9 @@ public class SecurityConfig {
                     }
                 }, BasicAuthenticationFilter.class)
 
-                .formLogin((form) -> form
-                        .loginPage("/login")
-                        .successHandler(successHandler)
-                        .permitAll()
+                /* Anonymous requests redirect to /login. */
+                .exceptionHandling((exceptions) -> exceptions
+                        .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login"))
                 )
 
                 .logout((logout) -> logout

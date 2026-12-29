@@ -1,7 +1,6 @@
 package gr.hua.dit.dras.controllers.auth;
 
 /* imports */
-import gr.hua.dit.dras.config.LoginSuccessHandler;
 import gr.hua.dit.dras.config.SecurityConfig;
 import gr.hua.dit.dras.entities.Owner;
 import gr.hua.dit.dras.entities.PasswordResetToken;
@@ -71,9 +70,6 @@ class RestAuthControllerTest {
 
     @MockitoBean
     private PasswordResetTokenRepository passwordResetTokenRepository;
-
-    @MockitoBean
-    private LoginSuccessHandler loginSuccessHandler;
 
     @MockitoBean
     private EmailService emailService;
