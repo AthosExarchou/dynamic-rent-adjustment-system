@@ -38,6 +38,11 @@ export const setGuestFavouriteIds = (ids) => {
   }
 };
 
+const updateGuestFavourite = (listingId, saved) => {
+  const otherIds = getGuestFavouriteIds().filter(id => Number(id) !== listingId);
+  setGuestFavouriteIds(saved ? [...otherIds, listingId] : otherIds);
+};
+
 export const clearGuestFavourites = () => {
   try {
     localStorage.removeItem(GUEST_STORAGE_KEY);
@@ -233,7 +238,7 @@ export function FavouritesProvider({ children }) {
     if (isAuthenticated && user?.id) {
       setUserFavouriteIds(user.id, nextIds);
     } else {
-      setGuestFavouriteIds(nextIds);
+      updateGuestFavourite(listingId, !currentlyFav);
     }
 
     // Also update full listings list if loaded
@@ -286,7 +291,7 @@ export function FavouritesProvider({ children }) {
       if (isAuthenticated && user?.id) {
         setUserFavouriteIds(user.id, nextIds);
       } else {
-        setGuestFavouriteIds(nextIds);
+        updateGuestFavourite(numId, false);
       }
       return nextIds;
     });
