@@ -35,6 +35,9 @@ export default function MyListings() {
   const [searchParams, setSearchParams] = useSearchParams();
   const canCreateListing = !roles.includes('ADMIN');
   const [listings, setListings] = useState([]);
+  // Filter params the listings belong to, or null when nothing is loaded
+  const [loadedParams, setLoadedParams] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const [filter, setFilter] = useState(() => readListingFilterParams(
     new URLSearchParams(searchParams),
     { keys: FILTER_FIELDS }
@@ -89,11 +92,13 @@ export default function MyListings() {
       const endpoint = paramsString ? `/listings/mylisting?${paramsString}` : '/listings/mylisting';
       const data = await apiClient(endpoint, signal ? { signal } : {});
       setListings(data);
+      setLoadedParams(paramsString);
       setError(null);
     } catch (err) {
       if (err.name === 'AbortError') return;
       console.error("Failed to fetch my listings:", err);
       setListings([]);
+      setLoadedParams(null);
       setError("Failed to load listings.");
     } finally {
       if (!signal?.aborted)
@@ -108,6 +113,7 @@ export default function MyListings() {
 
     if (filterValidationError) {
       setListings([]);
+      setLoadedParams(null);
       setError(null);
       setLoading(false);
       return () => controller.abort();
@@ -115,16 +121,22 @@ export default function MyListings() {
 
     fetchMyListings(controller.signal, requestParamsString);
     return () => controller.abort();
-  }, [normalizedFilter, filterValidationError, requestParamsString, fetchMyListings]);
+  }, [normalizedFilter, filterValidationError, requestParamsString, fetchMyListings, reloadCount]);
 
   // Adjust current page if listings shrink (e.g. after deletion)
   useEffect(() => {
-    if (loading) return;
+    if (loading || loadedParams !== requestParamsString)
+      return;
     const maxPage = Math.max(1, Math.ceil(listings.length / PAGE_SIZE));
     if (currentPage > maxPage) {
       handlePageChange(maxPage, { replace: true });
     }
-  }, [listings.length, currentPage, loading, handlePageChange]);
+  }, [listings.length, currentPage, loading, loadedParams, requestParamsString, handlePageChange]);
+
+  const retryFailedLoad = () => {
+    if (error)
+      setReloadCount(prev => prev + 1);
+  };
 
   const handleFilterChange = (field, value) => {
     // Keep URL validation errors visible until Apply sends the draft
@@ -142,12 +154,14 @@ export default function MyListings() {
       return;
     }
     setFilterError(null);
+    retryFailedLoad();
     setSearchParams(buildListingFilterParams(activeFilter, FILTER_FIELDS));
   };
 
   const handleFilterReset = () => {
     setFilter(createListingFilterForm());
     setFilterError(null);
+    retryFailedLoad();
     setSearchParams({});
   };
 

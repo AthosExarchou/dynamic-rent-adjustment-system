@@ -44,6 +44,9 @@ export default function ListingList() {
   const [avgPricePerM2, setAvgPricePerM2] = useState(null);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  // Filter params the totals belong to, or null when nothing is loaded
+  const [loadedParams, setLoadedParams] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const [filter, setFilter] = useState(() => readListingFilterParams(new URLSearchParams(searchParams)));
   const [filterError, setFilterError] = useState(null);
 
@@ -126,6 +129,7 @@ export default function ListingList() {
       setListings(content);
       setTotalElements(data?.totalElements ?? 0);
       setTotalPages(data?.totalPages ?? 0);
+      setLoadedParams(requestParamsString);
       setAvgPricePerM2(typeof data?.avgPricePerM2 === 'number' ? data.avgPricePerM2 : null);
       setError(null);
     } catch (err) {
@@ -134,6 +138,7 @@ export default function ListingList() {
       setListings([]);
       setTotalElements(0);
       setTotalPages(0);
+      setLoadedParams(null);
       setAvgPricePerM2(null);
       setError('Failed to load listings.');
     } finally {
@@ -155,6 +160,7 @@ export default function ListingList() {
       setListings([]);
       setTotalElements(0);
       setTotalPages(0);
+      setLoadedParams(null);
       setAvgPricePerM2(null);
       setError(null);
       setLoading(false);
@@ -163,15 +169,19 @@ export default function ListingList() {
 
     fetchPage(controller.signal);
     return () => controller.abort();
-  }, [filterValidationError, fetchPage]);
+  }, [filterValidationError, fetchPage, reloadCount]);
 
-  // If the current page no longer exists (filters shrank the result set), go to the last page
+  // If the current page does not exist, go to the last page
   useEffect(() => {
     const lastPage = Math.max(totalPages, 1);
-    if (!loading && currentPage > lastPage) {
+    if (!loading && loadedParams === requestParamsString && currentPage > lastPage) {
       handlePageChange(lastPage, { replace: true });
     }
-  }, [loading, totalPages, currentPage, handlePageChange]);
+  }, [loading, loadedParams, requestParamsString, totalPages, currentPage, handlePageChange]);
+
+  const retryFailedLoad = () => {
+    if (error) setReloadCount(prev => prev + 1);
+  };
 
   const handleFilterChange = (field, value) => {
     // Keep URL validation errors visible until Apply sends the draft.
@@ -189,14 +199,14 @@ export default function ListingList() {
       return;
     }
     setFilterError(null);
-    setError(null);
+    retryFailedLoad();
     setSearchParams(buildListingFilterParams(activeFilter));
   };
 
   const handleFilterReset = () => {
     setFilter(createListingFilterForm());
     setFilterError(null);
-    setError(null);
+    retryFailedLoad();
     setSearchParams({});
   };
 
