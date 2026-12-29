@@ -150,14 +150,20 @@ export default function PendingApprovals() {
     return listings.slice(start, start + PAGE_SIZE);
   }, [listings, currentPage]);
 
-  const handleApprove = async (id) => {
+  const handleApprove = async ({ id, version }) => {
     setActionLoading({ id, type: 'approve' });
     try {
-      await apiClient(`/listings/approve/${id}`, { method: 'POST' });
+      // Refuse a listing the owner edited after it was loaded here
+      await apiClient(`/listings/approve/${id}?version=${version}`, { method: 'POST' });
       toast.success('Listing approved successfully.');
       await fetchPendingListings(undefined, requestParamsString);
     } catch (err) {
-      toast.error(err.message || 'Failed to approve listing.');
+      if (err.status === 409) {
+        toast.error('This listing changed after you opened it. Review it again.');
+        await fetchPendingListings(undefined, requestParamsString);
+      } else {
+        toast.error(err.message || 'Failed to approve listing.');
+      }
     } finally {
       setActionLoading(null);
     }
@@ -289,7 +295,7 @@ export default function PendingApprovals() {
 
               <div className={styles.actions}>
                 <button
-                  onClick={() => handleApprove(l.id)}
+                  onClick={() => handleApprove(l)}
                   disabled={actionLoading?.id === l.id}
                   className={styles.approveBtn}
                 >

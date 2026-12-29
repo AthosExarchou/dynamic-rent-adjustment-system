@@ -224,10 +224,11 @@ class ListingControllerWebMvcTest {
     @WithMockUser(authorities = "ADMIN")
     void approveListing_Admin_ReturnsOk() throws Exception {
         mockMvc.perform(post("/listings/approve/5")
-                        .with(csrf()))
+                        .with(csrf())
+                        .param("version", "3"))
                 .andExpect(status().isOk());
 
-        verify(listingApplicationService).approveListing(5);
+        verify(listingApplicationService).approveListing(5, 3);
     }
 
     @Test

@@ -330,6 +330,44 @@ class SecurityRegressionIntegrationTest {
         assertThat(foreignPhoto).exists();
     }
 
+    @Test
+    @DisplayName("Approving a listing whose photos changed after the admin loaded it returns 409")
+    void approveListing_PhotosChangedSinceLoad_IsRejected() throws Exception {
+        String owner = uniqueName();
+        Path keptPhoto = storedPhoto();
+        Path removedPhoto = storedPhoto();
+        Integer listingId = createOwnedListing(
+                createOwner(owner), imagePath(keptPhoto), imagePath(removedPhoto));
+        transaction.executeWithoutResult(status ->
+                listingRepository.findById(listingId).orElseThrow().setStatus(ListingStatus.PENDING));
+        String admin = uniqueName();
+        createUser(admin, "USER", "ADMIN");
+        MockHttpSession adminSession = login(email(admin));
+        Listing loaded = listingRepository.findById(listingId).orElseThrow();
+
+        mockMvc.perform(listingForm("/listings/edit/" + listingId, loaded.getTitle(), login(email(owner)))
+                        .param("images", imagePath(keptPhoto)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/listings/approve/" + listingId)
+                        .with(csrf())
+                        .session(adminSession)
+                        .param("version", loaded.getVersion().toString()))
+                .andExpect(status().isConflict());
+
+        Listing edited = listingRepository.findById(listingId).orElseThrow();
+        assertThat(edited.getStatus()).isEqualTo(ListingStatus.PENDING);
+
+        mockMvc.perform(post("/listings/approve/" + listingId)
+                        .with(csrf())
+                        .session(adminSession)
+                        .param("version", edited.getVersion().toString()))
+                .andExpect(status().isOk());
+
+        assertThat(listingRepository.findById(listingId).orElseThrow().getStatus())
+                .isEqualTo(ListingStatus.APPROVED);
+    }
+
     private MockHttpServletRequestBuilder listingForm(
             String path, String title, MockHttpSession session) {
         return post(path)

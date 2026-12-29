@@ -92,6 +92,18 @@ public class ListingApplicationService {
         listingService.validateListingModificationRights(listing, user);
     }
 
+    /**
+     * Rejects a request based on a listing that another user changed after the client loaded it.
+     * A null version skips the check.
+     */
+    private void requireCurrentVersion(Listing listing, Integer loadedVersion) {
+        int currentVersion = listing.getVersion() != null ? listing.getVersion() : 0;
+        if (loadedVersion != null && loadedVersion != currentVersion) {
+            throw new OptimisticLockingFailureException(
+                    "This listing was modified by another user. Reload the page and try again.");
+        }
+    }
+
     private void trySendEmail(Runnable emailAction) {
         try {
             emailAction.run();
@@ -193,12 +205,7 @@ public class ListingApplicationService {
             );
         }
 
-        /* Reject a form that was loaded before another user changed the listing. */
-        int currentVersion = listing.getVersion() != null ? listing.getVersion() : 0;
-        if (dto.getVersion() != null && dto.getVersion() != currentVersion) {
-            throw new OptimisticLockingFailureException(
-                    "This listing was modified by another user. Reload the page and try again.");
-        }
+        requireCurrentVersion(listing, dto.getVersion());
 
         List<String> previousImages = listing.getImages() == null
                 ? List.of()
@@ -322,9 +329,13 @@ public class ListingApplicationService {
 
     /* Approval Workflows */
 
-    public void approveListing(Integer listingId) {
+    /**
+     * @param version the version the admin reviewed, so an edit made since then is not published unseen
+     */
+    public void approveListing(Integer listingId, Integer version) {
 
         Listing listing = requireListing(listingId);
+        requireCurrentVersion(listing, version);
         listingService.approveListing(listingId);
 
         Owner owner = listing.getOwner();

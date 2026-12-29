@@ -282,8 +282,11 @@ public class ListingController {
 
     @Secured("ADMIN")
     @PostMapping("/approve/{id}")
-    public ResponseEntity<?> approveListing(@PathVariable Integer id) {
-        listingApplicationService.approveListing(id);
+    public ResponseEntity<?> approveListing(
+            @PathVariable Integer id,
+            @RequestParam(value = "version", required = false) Integer version
+    ) {
+        listingApplicationService.approveListing(id, version);
         return ResponseEntity.ok().build();
     }
 

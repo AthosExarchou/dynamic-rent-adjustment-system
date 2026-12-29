@@ -107,11 +107,24 @@ class ListingApplicationServiceTest {
     void shouldApproveListing() {
         when(listingService.getListing(100)).thenReturn(testListing);
 
-        listingApplicationService.approveListing(100);
+        listingApplicationService.approveListing(100, null);
 
         verify(listingService).approveListing(100);
         verify(emailService).sendEmailNotification(
                 "test@test.com", "Owner Name", testListing, "adminApproved");
+    }
+
+    @Test
+    @DisplayName("Should not approve or send email when the listing changed after the admin loaded it")
+    void shouldRejectStaleApproval() {
+        ReflectionTestUtils.setField(testListing, "version", 3);
+        when(listingService.getListing(100)).thenReturn(testListing);
+
+        assertThatThrownBy(() -> listingApplicationService.approveListing(100, 2))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+
+        verify(listingService, never()).approveListing(any());
+        verifyNoInteractions(emailService);
     }
 
     @Test
