@@ -58,18 +58,31 @@ const ListingFormRoute = () => {
   return <ListingForm key={listingId ?? 'new'} />;
 };
 
-// Global Error Boundary to catch Chunk Loading errors (dynamically imported module failures)
+const CHUNK_RELOAD_KEY = 'dras_chunk_reload_at';
+const CHUNK_RELOAD_INTERVAL_MS = 60 * 1000;
+let reloadingForChunk = false;
+
+// A deploy removes the old page files, so an open tab can fail to load a page
+window.addEventListener('vite:preloadError', () => {
+  if (reloadingForChunk)
+    return;
+  try {
+    const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY)) || 0;
+    if (Date.now() - lastReload < CHUNK_RELOAD_INTERVAL_MS)
+      return;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return;
+  }
+  reloadingForChunk = true;
+  window.location.reload();
+});
 
 const GlobalErrorBoundary = () => {
   const error = useRouteError();
 
-  if (error && error.message && error.message.includes('Failed to fetch dynamically imported module')) {
-    const reloadCount = parseInt(sessionStorage.getItem('chunk_reload_count') || '0', 10);
-    if (reloadCount < 2) {
-      sessionStorage.setItem('chunk_reload_count', String(reloadCount + 1));
-      window.location.reload();
-      return <PageLoader />;
-    }
+  if (reloadingForChunk) {
+    return <PageLoader />;
   }
 
   return (
