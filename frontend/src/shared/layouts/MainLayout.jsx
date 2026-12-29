@@ -182,24 +182,47 @@ export default function MainLayout() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  const notifRequestRef = useRef(null);
+
+  // Stops a pending load, so its older response cannot undo a later change
+  const cancelNotificationLoad = () => notifRequestRef.current?.abort();
+
+  // Start empty for each user, so one user's notifications are never shown to the next
   useEffect(() => {
+    setNotifications([]);
+    setUnreadCount(0);
+    setIsNotifOpen(false);
     if (isAuthenticated) {
       fetchNotifications();
     }
-  }, [isAuthenticated]);
+    return cancelNotificationLoad;
+  }, [isAuthenticated, user?.id]);
 
   const fetchNotifications = async () => {
+    cancelNotificationLoad();
+    const controller = new AbortController();
+    notifRequestRef.current = controller;
     try {
-      const data = await apiClient('/notifications');
+      const data = await apiClient('/notifications', { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setNotifications(data || []);
       setUnreadCount((data || []).filter(n => !n.read).length);
     } catch (error) {
+      if (controller.signal.aborted) return;
       console.error("Failed to fetch notifications", error);
     }
   };
 
+  const handleToggleNotifications = () => {
+    if (!isNotifOpen) {
+      fetchNotifications();
+    }
+    setIsNotifOpen(!isNotifOpen);
+  };
+
   const handleMarkAsRead = async (id, currentReadStatus) => {
     if (currentReadStatus) return; // Already read
+    cancelNotificationLoad();
     try {
       await apiClient(`/notifications/${id}/read`, { method: 'PUT' });
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
@@ -211,6 +234,7 @@ export default function MainLayout() {
   };
 
   const handleMarkAllAsRead = async () => {
+    cancelNotificationLoad();
     try {
       await apiClient('/notifications/read-all', { method: 'PUT' });
       setNotifications(prev => prev.map(n => ({ ...n, read: true })));
@@ -223,6 +247,7 @@ export default function MainLayout() {
 
   const handleDeleteNotification = async (e, id) => {
     e.stopPropagation();
+    cancelNotificationLoad();
     const target = notifications.find(n => n.id === id);
     setNotifications(prev => prev.filter(n => n.id !== id));
     if (target && !target.read) {
@@ -238,6 +263,7 @@ export default function MainLayout() {
   };
 
   const handleClearAllNotifications = async () => {
+    cancelNotificationLoad();
     setNotifications([]);
     setUnreadCount(0);
     try {
@@ -385,7 +411,7 @@ export default function MainLayout() {
                       className={styles.iconBtn}
                       aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
                       title={unreadCount > 0 ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}` : 'Notifications'}
-                      onClick={() => setIsNotifOpen(!isNotifOpen)}
+                      onClick={handleToggleNotifications}
                     >
                       <Bell size={20} />
                       {unreadCount > 0 && (
