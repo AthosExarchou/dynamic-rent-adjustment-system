@@ -107,7 +107,6 @@ spring:
     password: ${MAIL_PASSWORD}
     protocol: smtp
     default-encoding: UTF-8
-    test-connection: true
     properties:
       mail:
         smtp:
@@ -117,6 +116,12 @@ spring:
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
+
+# A mail outage must not stop the site from starting or passing its health check
+management:
+  health:
+    mail:
+      enabled: false
 
 server:
   forward-headers-strategy: framework
