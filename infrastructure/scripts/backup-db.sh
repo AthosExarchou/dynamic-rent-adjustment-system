@@ -6,7 +6,7 @@
 # Ensure the backup directory exists first: sudo mkdir -p /opt/dras/backups
 #
 # Usage:
-#   ./backup-db.sh
+#   bash backup-db.sh
 # =============================================================================
 
 BACKUP_DIR="/opt/dras/backups"
@@ -20,18 +20,10 @@ if [ ! -d "$BACKUP_DIR" ]; then
     sudo chown $USER:$USER "$BACKUP_DIR"
 fi
 
-# Load variables from .env if present (fallback to defaults)
-if [ -f "/var/lib/jenkins/workspace/dras/.env" ]; then
-    export $(grep -v '^#' /var/lib/jenkins/workspace/dras/.env | xargs)
-fi
-
-DB_USER=${DATABASE_USERNAME:-dras}
-DB_NAME=${DATABASE_NAME:-dras_db}
-
-echo "Starting backup of database '${DB_NAME}' from container '${CONTAINER_NAME}'..."
+echo "Starting backup of the database in container '${CONTAINER_NAME}'..."
 
 # Run pg_dump and redirect output to the host file system directly
-docker exec -e PGPASSWORD="${DATABASE_PASSWORD}" "$CONTAINER_NAME" pg_dump -U "$DB_USER" -d "$DB_NAME" > "$BACKUP_FILE"
+docker exec "$CONTAINER_NAME" sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$BACKUP_FILE"
 
 if [ $? -eq 0 ]; then
     echo "Backup successful! Saved to: $BACKUP_FILE"

@@ -262,11 +262,11 @@ The Oracle Cloud VM host runs the following automated scheduled tasks (`crontab 
 0 3 * * 0 docker system prune -f >> /home/opc/docker-prune.log 2>&1
 
 # 2. Daily automated database backup (Daily at 03:00)
-0 3 * * * /opt/dras/repository/infrastructure/scripts/backup-db.sh >> /opt/dras/backups/backup.log 2>&1
+0 3 * * * bash /var/lib/jenkins/workspace/dras-prod/infrastructure/scripts/backup-db.sh >> /opt/dras/backups/backup.log 2>&1
 
 ```
 
-- **Manual Backups:** To execute an immediate database backup, run `/opt/dras/repository/infrastructure/scripts/backup-db.sh`. Backups are saved to `/opt/dras/backups/`.
+- **Manual Backups:** To execute an immediate database backup, run `bash /var/lib/jenkins/workspace/dras-prod/infrastructure/scripts/backup-db.sh`. Backups are saved to `/opt/dras/backups/`. The script keeps the newest 7 files.
 
 ## 8. Troubleshooting
 
