@@ -10,6 +10,7 @@ This component is responsible for retrieving real estate market data from extern
 - [Installation & Setup](#installation--setup)
 - [Usage Guide](#usage-guide)
 - [Project Structure](#project-structure)
+- [Data Availability](#data-availability)
 - [Integration with Backend](#integration-with-backend)
 
 ## Overview
@@ -233,6 +234,34 @@ analytics/
 ├── requirements.txt    # Python dependencies (openpyxl, pmdarima, statsmodels, etc.)
 └── scraper.log         # Logs from scraper execution
 ```
+
+## Data Availability
+
+The datasets collected from listing sites are not included in this repository, because the source
+sites may restrict redistribution:
+
+- **Spitogatos:** listings and weekly average prices for central Athens, from May 2026. A full
+  snapshot from April 2026 was used for the sample size analysis.
+- **Rentola:** pilot data for Athens, October 2025 to March 2026.
+
+The Bank of Greece index is also not included. `arima_macro.py` downloads it when it runs.
+
+The rent forecast (`arima_micro.py`) reads `analytics/data/spitogatos_history_weekly.csv`. Each
+weekly scrape (`--mode weekly`) adds one row:
+
+| Column | Content |
+| --- | --- |
+| `date` | Scrape date (`YYYY-MM-DD`) |
+| `city` | `Athens` |
+| `price_per_m2` | Average monthly rent in EUR/m2, weighted by listing size |
+| `sample_size` | Number of listings used for the average |
+
+The average uses listings of 30-250 m2 with a rent of 2-80 EUR/m2.
+
+ARIMA needs at least 12 weeks of data. With fewer weeks, the script exports the average of the most
+recent weeks (up to 8) instead of a forecast. Averages by area and property type also need
+`analytics/data/spitogatos_athens_listings.csv`. Without that file, the script estimates the property
+types and leaves out the areas.
 
 ## Integration with Backend
 
